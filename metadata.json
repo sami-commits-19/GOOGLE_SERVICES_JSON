@@ -1,0 +1,6 @@
+{
+  "name": "NoteCircle",
+  "description": "Share notes freely, read others' notes, make friends, and message each other in real time with your personal profile ID.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

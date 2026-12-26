@@ -1,0 +1,162 @@
+<resources>
+    <string name="app_name">NoteCircle</string>
+    <string name="tagline">Write freely. Share thoughts. Connect with your circle.</string>
+
+    <!-- Navigation -->
+    <string name="nav_feed">Notes</string>
+    <string name="nav_friends">Circle</string>
+    <string name="nav_messages">Chats</string>
+    <string name="nav_profile">My ID</string>
+
+    <!-- Onboarding / ID Setup -->
+    <string name="welcome_title">Create your NoteCircle ID</string>
+    <string name="welcome_subtitle">Pick a name and unique @handle so people can read your notes, add you as a friend, and send messages.</string>
+    <string name="label_display_name">Display Name</string>
+    <string name="placeholder_display_name">e.g. Rahim Ahmed</string>
+    <string name="label_handle">Unique ID (@handle)</string>
+    <string name="placeholder_handle">e.g. rahim_notes</string>
+    <string name="label_bio">Short Bio</string>
+    <string name="placeholder_bio">What do you love writing about?</string>
+    <string name="label_avatar_color">Pick your badge color</string>
+    <string name="action_create_id">Enter NoteCircle</string>
+    <string name="error_name_required">Please enter your display name</string>
+    <string name="error_handle_invalid">Handle needs 3–20 letters, numbers, or underscores</string>
+    <string name="local_notice_title">Online Sync Enabled</string>
+    <string name="local_notice_body">Your ID, notes, friendships, and chats sync in real time across devices via your Google account.</string>
+    <string name="action_sign_out">Sign Out</string>
+
+    <!-- Feed -->
+    <string name="feed_composer_prompt">Share a note, thought, or story…</string>
+    <string name="search_notes_hint">Search notes or people…</string>
+    <string name="empty_feed_title">No notes here yet</string>
+    <string name="empty_feed_body">Try another filter or write the first note for your circle.</string>
+    <string name="visibility_public">Public</string>
+    <string name="visibility_friends">Friends</string>
+    <string name="action_new_note">Write Note</string>
+
+    <!-- Compose -->
+    <string name="compose_title">New Note</string>
+    <string name="compose_edit_title">Edit Note</string>
+    <string name="label_note_title">Headline (optional)</string>
+    <string name="placeholder_note_title">Give your note a title…</string>
+    <string name="label_note_body">Your Note</string>
+    <string name="placeholder_note_body">Write whatever is on your mind…</string>
+    <string name="label_category">Topic</string>
+    <string name="label_paper_style">Paper Mood</string>
+    <string name="label_audience">Who can read this?</string>
+    <string name="action_add_photo">Add Photos &amp; Videos</string>
+    <string name="action_remove_photo">Remove media</string>
+    <string name="uploading_media">Uploading media…</string>
+    <string name="media_limit_note">Up to 10 photos or videos per post</string>
+    <string name="cd_play_pause">Play or pause video</string>
+    <string name="cd_mute_unmute">Mute or unmute video</string>
+    <string name="cd_fullscreen">Open full-screen viewer</string>
+    <string name="cd_media_video">Shared video</string>
+    <string name="cd_media_photo">Shared photo</string>
+    <string name="label_video">Video</string>
+    <string name="action_close">Close</string>
+    <string name="action_post_note">Share Note</string>
+    <string name="action_save_changes">Save Changes</string>
+    <string name="error_note_empty">Please write something before sharing</string>
+
+    <!-- Note Detail -->
+    <string name="detail_title">Note</string>
+    <string name="comments_header">Comments</string>
+    <string name="comments_empty">Be the first to leave a thoughtful reply.</string>
+    <string name="placeholder_comment">Write a comment…</string>
+    <string name="action_send_comment">Send comment</string>
+    <string name="action_delete_note">Delete note</string>
+    <string name="action_edit_note">Edit note</string>
+    <string name="confirm_delete_title">Delete this note?</string>
+    <string name="confirm_delete_body">This note and its comments will be permanently removed from your device.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Friends -->
+    <string name="friends_title">Your Circle</string>
+    <string name="search_people_hint">Find friends by name or @id…</string>
+    <string name="section_requests">Friend Requests</string>
+    <string name="section_my_friends">My Friends</string>
+    <string name="section_discover">Discover People</string>
+    <string name="action_accept">Accept</string>
+    <string name="action_decline">Decline</string>
+    <string name="action_add_friend">Add Friend</string>
+    <string name="action_requested">Requested</string>
+    <string name="action_friends">Friends</string>
+    <string name="action_remove_friend">Unfriend</string>
+    <string name="action_message">Message</string>
+    <string name="empty_friends_title">Build your circle</string>
+    <string name="empty_friends_body">Accept a request or discover writers below to connect and message them.</string>
+
+    <!-- Messages -->
+    <string name="messages_title">Messages</string>
+    <string name="section_quick_chat">Quick Chat</string>
+    <string name="section_conversations">Conversations</string>
+    <string name="empty_messages_title">Quiet inbox</string>
+    <string name="empty_messages_body">Start a friendly chat with anyone in your circle.</string>
+    <string name="placeholder_message">Type a message…</string>
+    <string name="action_send_message">Send message</string>
+    <string name="chat_start_prompt">Say hello and start the conversation!</string>
+
+    <!-- Profile -->
+    <string name="profile_edit">Edit ID</string>
+    <string name="profile_copied">ID copied to clipboard</string>
+    <string name="tab_my_notes">My Notes</string>
+    <string name="tab_saved">Saved</string>
+    <string name="stat_notes">Notes</string>
+    <string name="stat_friends">Friends</string>
+    <string name="stat_saved">Saved</string>
+    <string name="empty_my_notes_title">Your notebook is empty</string>
+    <string name="empty_my_notes_body">Tap the write button to publish your first note to NoteCircle.</string>
+    <string name="empty_saved_title">No saved notes yet</string>
+    <string name="empty_saved_body">Bookmark any note you love to keep it handy here.</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_like">Like note</string>
+    <string name="cd_comment">Comments</string>
+    <string name="cd_bookmark">Bookmark note</string>
+    <string name="cd_copy_id">Copy profile ID</string>
+    <string name="cd_more">More options</string>
+    <string name="cd_welcome_art">Friends sharing notes around a sunlit table</string>
+    <string name="cd_profile_banner">Abstract stationery profile cover art</string>
+    <string name="cd_empty_messages_art">Paper airplanes exchanging messages</string>
+    <string name="cd_note_photo">Attached note photo</string>
+
+    <!-- Follow, Profile Views, Stories, Communities -->
+    <string name="nav_communities">Groups</string>
+    <string name="action_follow">Follow</string>
+    <string name="action_following">Following</string>
+    <string name="stat_followers">Followers</string>
+    <string name="stat_following">Following</string>
+    <string name="stat_views">Views</string>
+    <string name="profile_views_title">Profile Views</string>
+    <string name="profile_views_empty">No one has visited your profile yet.</string>
+    <string name="profile_views_subtitle">See who checked out your NoteCircle ID</string>
+    <string name="your_story">Your Story</string>
+    <string name="story_create_title">New Story</string>
+    <string name="story_pick_media">Pick Photo or Video</string>
+    <string name="story_pick_song">Attach Song Audio (MP3/M4A)</string>
+    <string name="story_song_selected">Audio attached</string>
+    <string name="story_song_title_hint">Song name (e.g. Midnight Rain)</string>
+    <string name="story_song_artist_hint">Artist name (optional)</string>
+    <string name="story_caption_hint">Write a short caption…</string>
+    <string name="story_publish">Share Story</string>
+    <string name="story_24h_note">Stories stay visible for 24 hours with your chosen song.</string>
+    <string name="story_delete">Delete story</string>
+    <string name="communities_title">Communities</string>
+    <string name="community_create">New Group</string>
+    <string name="community_join">Join</string>
+    <string name="community_joined">Joined</string>
+    <string name="community_name_hint">Community name</string>
+    <string name="community_desc_hint">What is this group about?</string>
+    <string name="community_post_hint">Share something with this group…</string>
+    <string name="community_post_title_hint">Title (optional)</string>
+    <string name="community_empty_title">Start the first community</string>
+    <string name="community_empty_body">Create a space for poetry, travel, music, or study notes.</string>
+    <string name="community_posts_empty">No posts in this group yet. Start the conversation!</string>
+    <string name="cd_add_story">Create a new story</string>
+    <string name="cd_music_playing">Story music</string>
+</resources>

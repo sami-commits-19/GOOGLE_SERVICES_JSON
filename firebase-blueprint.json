@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public social profile card for a NoteCircle member (no PII such as email or phone).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "handle": { "type": "string", "description": "Unique lowercase @handle ID (3-20 chars)." },
+        "displayName": { "type": "string", "description": "Public display name (1-60 chars)." },
+        "bio": { "type": "string", "description": "Short public bio (0-160 chars)." },
+        "avatarColorHex": { "type": "string", "description": "Hex badge color (e.g., #1E3A5F)." },
+        "profileVisibility": { "type": "string", "enum": ["PUBLIC"], "description": "Controls public discoverability." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "handle", "displayName", "bio", "avatarColorHex", "profileVisibility", "createdAt", "updatedAt"]
+    },
+    "HandleClaim": {
+      "title": "HandleClaim",
+      "description": "Unique handle reservation ensuring two users cannot claim the same @handle.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Uploaded photo or video attached to a note carousel.",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "description": "Firebase Storage download URL (<= 1000 chars)." },
+        "type": { "type": "string", "enum": ["IMAGE", "VIDEO"], "description": "Media kind." },
+        "storagePath": { "type": "string", "description": "Storage object path for author deletion cleanup." },
+        "mimeType": { "type": "string", "description": "Original MIME type (e.g., image/jpeg, video/mp4)." }
+      },
+      "required": ["url", "type", "storagePath", "mimeType"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A shared note authored by a NoteCircle user.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "description": "Author Firebase Auth UID." },
+        "authorName": { "type": "string", "description": "Denormalized author display name." },
+        "authorHandle": { "type": "string", "description": "Denormalized author @handle." },
+        "authorAvatarColor": { "type": "string", "description": "Denormalized author avatar hex color." },
+        "title": { "type": "string", "description": "Optional headline (0-120 chars)." },
+        "content": { "type": "string", "description": "Note body text (1-4000 chars)." },
+        "category": { "type": "string", "enum": ["Thought", "Story", "Poem", "Idea", "Diary", "Quote"] },
+        "paperStyle": { "type": "string", "enum": ["cream", "honey", "sage", "clay", "sky"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "FRIENDS_ONLY"] },
+        "allowedUids": { "type": "array", "description": "Bounded list of UIDs allowed to read FRIENDS_ONLY notes." },
+        "mediaItems": {
+          "type": "array",
+          "description": "Optional bounded list (<= 10) of photos/videos attached to the note.",
+          "items": { "$ref": "#/entities/MediaItem" }
+        },
+        "likeCount": { "type": "integer", "description": "Aggregate like counter." },
+        "commentCount": { "type": "integer", "description": "Aggregate comment counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "authorAvatarColor", "title", "content", "category", "paperStyle", "visibility", "likeCount", "commentCount", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Reply on a NoteCircle note.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarColor": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "authorId", "authorName", "authorHandle", "authorAvatarColor", "body", "createdAt"]
+    },
+    "Like": {
+      "title": "Like",
+      "description": "Per-user like marker for a note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Private per-user saved note reference.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "savedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friend request or active friendship between two users.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array", "description": "Exactly two sorted UIDs." },
+        "requesterId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "requesterId", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread metadata between two users.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array", "description": "Exactly two sorted UIDs." },
+        "lastMessageText": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "lastSentAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "lastMessageText", "lastSenderId", "lastSentAt", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Individual message inside a direct conversation.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array", "description": "Denormalized pair of participant UIDs." },
+        "senderId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "body": { "type": "string" },
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "senderId", "recipientId", "body", "sentAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "One-way Instagram/TikTok-style follow edge from followerUid to targetUid.",
+      "type": "object",
+      "properties": {
+        "followerUid": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerUid", "targetUid", "createdAt"]
+    },
+    "ProfileView": {
+      "title": "ProfileView",
+      "description": "Private visit log recorded when another signed-in member opens a user's profile.",
+      "type": "object",
+      "properties": {
+        "viewerUid": { "type": "string" },
+        "viewerName": { "type": "string" },
+        "viewerHandle": { "type": "string" },
+        "viewerAvatarColor": { "type": "string" },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["viewerUid", "viewerName", "viewerHandle", "viewerAvatarColor", "viewedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour photo or video story with optional attached song audio and metadata.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarColor": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO"] },
+        "storagePath": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "caption": { "type": "string" },
+        "songTitle": { "type": "string" },
+        "songArtist": { "type": "string" },
+        "songUrl": { "type": "string" },
+        "songStoragePath": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "authorAvatarColor", "mediaUrl", "mediaType", "storagePath", "mimeType", "caption", "songTitle", "songArtist", "songUrl", "songStoragePath", "visibility", "createdAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Public interest group where members join and share posts.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "coverColorHex": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "category", "creatorId", "creatorName", "coverColorHex", "visibility", "memberCount", "createdAt", "updatedAt"]
+    },
+    "CommunityMember": {
+      "title": "CommunityMember",
+      "description": "Per-user membership document inside a community.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "communityId": { "type": "string" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "communityId", "joinedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Discussion note posted inside a community.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorHandle": { "type": "string" },
+        "authorAvatarColor": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "authorId", "authorName", "authorHandle", "authorAvatarColor", "title", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public discoverable profiles with no PII."
+    },
+    "/handles/{handle}": {
+      "schema": { "$ref": "#/entities/HandleClaim" },
+      "description": "Unique @handle reservation map."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Shared public and friends-only notes."
+    },
+    "/notes/{noteId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments on a note."
+    },
+    "/notes/{noteId}/likes/{likerUid}": {
+      "schema": { "$ref": "#/entities/Like" },
+      "description": "Per-user likes on a note."
+    },
+    "/users/{userId}/bookmarks/{noteId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "User's private saved note bookmarks."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend requests and accepted friendships."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct messaging thread headers."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct messages scoped to conversation members."
+    },
+    "/users/{userId}/profileViews/{viewerUid}": {
+      "schema": { "$ref": "#/entities/ProfileView" },
+      "description": "Private profile visit logs readable only by the profile owner."
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/Follow" },
+      "description": "One-way follow relationships."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Public 24-hour photo/video stories with optional music."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Public interest communities."
+    },
+    "/communities/{communityId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/CommunityMember" },
+      "description": "Community memberships."
+    },
+    "/communities/{communityId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Posts shared inside a community."
+    }
+  }
+}
