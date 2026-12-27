@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "NoteCircle"
+rootProject.name = "Social World"
 
 include(":app")

@@ -2,15 +2,18 @@ package com.example.data.repository
 
 import com.example.data.firebase.OperationType
 import com.example.data.firebase.handleFirestoreError
+import com.example.data.model.AppNotificationUi
 import com.example.data.model.CloudCommunity
 import com.example.data.model.CloudCommunityMember
 import com.example.data.model.CloudCommunityPost
 import com.example.data.model.CloudFollow
+import com.example.data.model.CloudNotification
 import com.example.data.model.CloudProfileView
 import com.example.data.model.CloudStory
 import com.example.data.model.CommunityPostUi
 import com.example.data.model.CommunityUi
 import com.example.data.model.MediaType
+import com.example.data.model.NotificationType
 import com.example.data.model.ProfileViewUi
 import com.example.data.model.StoryUi
 import com.example.data.model.UserProfileEntity
@@ -393,6 +396,119 @@ class SocialFeaturesRepository(
             db.collection("communities").document(communityId)
                 .collection("posts").document(postId)
                 .delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- ACTIVITY NOTIFICATIONS (FOLLOW, LIKE, COMMENT, SHARE, DOWNLOAD) ---
+
+    fun observeMyNotifications(uid: String): Flow<List<AppNotificationUi>> =
+        db.collection("users").document(uid).collection("notifications")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(
+                    CloudNotification::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).map { it.toUiModel() }
+                    .sortedByDescending { it.createdAt }
+            }
+            .logErrors(uid, OperationType.LIST, "users/$uid/notifications")
+
+    suspend fun sendNotification(
+        recipientUid: String,
+        actor: UserProfileEntity,
+        type: NotificationType,
+        message: String,
+        targetNoteId: String = "",
+        targetNoteTitle: String = "",
+        isReel: Boolean = false
+    ): Result<Unit> {
+        var path = "users/$recipientUid/notifications"
+        return try {
+            val uid = requireUserId()
+            if (recipientUid.isBlank() || recipientUid == uid) return Result.success(Unit)
+            val docRef = db.collection("users").document(recipientUid)
+                .collection("notifications").document()
+            path = docRef.path
+            docRef.set(
+                mapOf(
+                    "type" to type.name,
+                    "actorUid" to uid,
+                    "actorName" to actor.displayName.take(60).ifBlank { "Member" },
+                    "actorHandle" to actor.handle.lowercase().ifBlank { "member" },
+                    "actorAvatarColor" to actor.avatarColorHex.ifBlank { "#1E3A5F" },
+                    "actorAvatarUrl" to actor.avatarUrl.take(1000),
+                    "targetNoteId" to targetNoteId.take(128),
+                    "targetNoteTitle" to targetNoteTitle.trim().take(120),
+                    "isReel" to isReel,
+                    "message" to message.trim().take(240).ifBlank { type.name.lowercase() },
+                    "read" to false,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markNotificationRead(notifId: String): Result<Unit> {
+        var path = "users/notifications/$notifId"
+        return try {
+            val uid = requireUserId()
+            path = "users/$uid/notifications/$notifId"
+            db.collection("users").document(uid)
+                .collection("notifications").document(notifId)
+                .update("read", true)
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markAllNotificationsRead(unreadIds: List<String>): Result<Unit> {
+        var path = "users/notifications"
+        return try {
+            val uid = requireUserId()
+            if (unreadIds.isEmpty()) return Result.success(Unit)
+            path = "users/$uid/notifications"
+            val batch = db.batch()
+            unreadIds.take(200).forEach { id ->
+                val ref = db.collection("users").document(uid)
+                    .collection("notifications").document(id)
+                batch.update(ref, "read", true)
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteNotification(notifId: String): Result<Unit> {
+        var path = "users/notifications/$notifId"
+        return try {
+            val uid = requireUserId()
+            path = "users/$uid/notifications/$notifId"
+            db.collection("users").document(uid)
+                .collection("notifications").document(notifId)
+                .delete()
+                .await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

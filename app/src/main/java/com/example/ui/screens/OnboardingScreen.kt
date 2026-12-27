@@ -1,11 +1,16 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,18 +21,26 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,12 +54,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.R
-import com.example.ui.components.BundledArtwork
+import com.example.data.model.CitySuggestions
 import com.example.ui.components.LocalModeNoticeCard
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.parseColorSafe
@@ -60,14 +75,30 @@ fun OnboardingScreen(
         handle: String,
         bio: String,
         colorHex: String,
+        nickname: String,
+        city: String,
+        avatarImageUri: Uri?,
+        onDone: () -> Unit,
         onError: (String) -> Unit
     ) -> Unit
 ) {
     var displayName by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf("") }
     var handle by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf(CitySuggestions.DEFAULT_CITY) }
     var bio by remember { mutableStateOf("") }
     var selectedColor by remember { mutableStateOf(AvatarSwatches.first()) }
+    var avatarUri by remember { mutableStateOf<Uri?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            avatarUri = uri
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -83,24 +114,12 @@ fun OnboardingScreen(
                 .widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-            ) {
-                BundledArtwork(
-                    drawableRes = R.drawable.img_welcome_hero_1798301266265,
-                    contentDescription = stringResource(R.string.cd_welcome_art),
-                    aspectRatio = 16f / 9f
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp),
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
                         text = stringResource(R.string.app_name),
@@ -109,12 +128,9 @@ fun OnboardingScreen(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.welcome_title),
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
@@ -124,10 +140,10 @@ fun OnboardingScreen(
                 )
             }
 
-            // Live Profile ID Preview
+            // Live Profile Card Preview with Zero-Permission Photo Picker
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
@@ -136,31 +152,123 @@ fun OnboardingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    UserAvatar(
-                        name = displayName.ifBlank { "Your Name" },
-                        colorHex = selectedColor,
-                        size = 52.dp
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                photoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .testTag("onboarding_pick_photo_avatar")
+                    ) {
+                        if (avatarUri != null) {
+                            AsyncImage(
+                                model = avatarUri,
+                                contentDescription = stringResource(R.string.label_profile_photo),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            UserAvatar(
+                                name = displayName.ifBlank { "SW" },
+                                colorHex = selectedColor,
+                                size = 68.dp
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(24.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddAPhoto,
+                                    contentDescription = stringResource(R.string.action_pick_photo),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            text = displayName.ifBlank { "Your Name" },
+                            text = displayName.ifBlank { "Your Full Name" },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (nickname.isNotBlank()) {
+                            Text(
+                                text = "($nickname)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = "@${handle.ifBlank { "your_id" }}",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMonoFontFamily,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        if (city.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = city,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
                     }
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    photoPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("onboarding_pick_photo_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AddAPhoto,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    stringResource(
+                        if (avatarUri == null) R.string.action_pick_photo
+                        else R.string.action_change_photo
+                    )
+                )
             }
 
             OutlinedTextField(
                 value = displayName,
                 onValueChange = {
-                    displayName = it
+                    displayName = it.take(60)
                     errorMessage = null
                     if (handle.isBlank() && it.length >= 3) {
                         handle = it.lowercase()
@@ -177,6 +285,18 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("onboarding_name_input")
+            )
+
+            OutlinedTextField(
+                value = nickname,
+                onValueChange = { nickname = it.take(30) },
+                label = { Text(stringResource(R.string.label_nickname)) },
+                placeholder = { Text(stringResource(R.string.placeholder_nickname)) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("onboarding_nickname_input")
             )
 
             OutlinedTextField(
@@ -203,6 +323,36 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .testTag("onboarding_handle_input")
             )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = city,
+                    onValueChange = { city = it.take(60) },
+                    label = { Text(stringResource(R.string.label_city)) },
+                    placeholder = { Text(stringResource(R.string.placeholder_city)) },
+                    leadingIcon = {
+                        Icon(imageVector = Icons.Outlined.LocationOn, contentDescription = null)
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("onboarding_city_input")
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp)
+                ) {
+                    items(CitySuggestions.MUNSHIGANJ_AREAS) { area ->
+                        FilterChip(
+                            selected = city.equals(area, ignoreCase = true),
+                            onClick = { city = area },
+                            label = { Text(area, style = MaterialTheme.typography.labelSmall) },
+                            shape = RoundedCornerShape(50)
+                        )
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = bio,
@@ -260,10 +410,24 @@ fun OnboardingScreen(
             }
 
             Button(
+                enabled = !isSaving,
                 onClick = {
-                    onCreateProfile(displayName, handle, bio, selectedColor) { err ->
-                        errorMessage = err
-                    }
+                    errorMessage = null
+                    isSaving = true
+                    onCreateProfile(
+                        displayName,
+                        handle,
+                        bio,
+                        selectedColor,
+                        nickname,
+                        city,
+                        avatarUri,
+                        { isSaving = false },
+                        { err ->
+                            isSaving = false
+                            errorMessage = err
+                        }
+                    )
                 },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -274,14 +438,23 @@ fun OnboardingScreen(
                     .height(54.dp)
                     .testTag("create_id_button")
             ) {
-                Text(
-                    text = stringResource(R.string.action_create_id),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("Creating profile…")
+                } else {
+                    Text(
+                        text = stringResource(R.string.action_create_id),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
 
             LocalModeNoticeCard()
-
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

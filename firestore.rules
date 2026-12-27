@@ -45,6 +45,10 @@ service cloud.firestore {
       return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
              isValidHandle(data.handle) &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 30)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+             (!('avatarStoragePath' in data) || (data.avatarStoragePath is string && data.avatarStoragePath.size() <= 300)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 60)) &&
              data.bio is string && data.bio.size() <= 160 &&
              isValidHexColor(data.avatarColorHex) &&
              data.profileVisibility == 'PUBLIC' &&
@@ -87,6 +91,12 @@ service cloud.firestore {
                data.mediaItems.size() <= 10 &&
                (data.mediaItems.size() == 0 || isValidMediaItem(data.mediaItems[0]))
              )) &&
+             (!('songTitle' in data) || (data.songTitle is string && data.songTitle.size() <= 100)) &&
+             (!('songArtist' in data) || (data.songArtist is string && data.songArtist.size() <= 100)) &&
+             (!('songUrl' in data) || (data.songUrl is string && data.songUrl.size() <= 1000)) &&
+             (!('songStoragePath' in data) || (data.songStoragePath is string && data.songStoragePath.size() <= 300)) &&
+             (!('isReel' in data) || data.isReel is bool) &&
+             (!('viewCount' in data) || (data.viewCount is int && data.viewCount >= 0)) &&
              data.likeCount is int && data.likeCount >= 0 &&
              data.commentCount is int && data.commentCount >= 0 &&
              isValidTimestamp(data.createdAt) &&
@@ -215,6 +225,21 @@ service cloud.firestore {
              isValidTimestamp(data.createdAt);
     }
 
+    function isValidNotification(data) {
+      return data.type in ['FOLLOW', 'LIKE', 'COMMENT', 'SHARE', 'DOWNLOAD'] &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60 &&
+             isValidHandle(data.actorHandle) &&
+             isValidHexColor(data.actorAvatarColor) &&
+             (!('actorAvatarUrl' in data) || (data.actorAvatarUrl is string && data.actorAvatarUrl.size() <= 1000)) &&
+             (!('targetNoteId' in data) || (data.targetNoteId is string && data.targetNoteId.size() <= 128)) &&
+             (!('targetNoteTitle' in data) || (data.targetNoteTitle is string && data.targetNoteTitle.size() <= 120)) &&
+             (!('isReel' in data) || data.isReel is bool) &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
     // --- PUBLIC PROFILES (no PII stored) ---
     match /profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId) &&
@@ -224,14 +249,14 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidId(userId) &&
                        incoming().uid == request.auth.uid &&
                        incoming().keys().hasAll(['uid', 'handle', 'displayName', 'bio', 'avatarColorHex', 'profileVisibility', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['uid', 'handle', 'displayName', 'bio', 'avatarColorHex', 'profileVisibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'handle', 'displayName', 'nickname', 'avatarUrl', 'avatarStoragePath', 'city', 'bio', 'avatarColorHex', 'profileVisibility', 'createdAt', 'updatedAt']) &&
                        isValidProfile(incoming());
 
       allow update: if isOwner(userId) && isValidId(userId) &&
                        isValidProfile(incoming()) &&
                        incoming().uid == existing().uid &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['handle', 'displayName', 'bio', 'avatarColorHex', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['handle', 'displayName', 'nickname', 'avatarUrl', 'avatarStoragePath', 'city', 'bio', 'avatarColorHex', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }
@@ -268,8 +293,9 @@ service cloud.firestore {
                        incoming().authorId == request.auth.uid &&
                        incoming().likeCount == 0 &&
                        incoming().commentCount == 0 &&
+                       (!('viewCount' in incoming()) || incoming().viewCount == 0) &&
                        incoming().keys().hasAll(['authorId', 'authorName', 'authorHandle', 'authorAvatarColor', 'title', 'content', 'category', 'paperStyle', 'visibility', 'likeCount', 'commentCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorAvatarColor', 'title', 'content', 'category', 'paperStyle', 'visibility', 'allowedUids', 'mediaItems', 'likeCount', 'commentCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorAvatarColor', 'title', 'content', 'category', 'paperStyle', 'visibility', 'allowedUids', 'mediaItems', 'songTitle', 'songArtist', 'songUrl', 'songStoragePath', 'isReel', 'viewCount', 'likeCount', 'commentCount', 'createdAt', 'updatedAt']) &&
                        isValidNote(incoming());
 
       allow update: if isSignedIn() && isValidId(noteId) && isValidNote(incoming()) &&
@@ -277,7 +303,7 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt && (
                          // Author edits their own note content/metadata
                          (existing().authorId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'paperStyle', 'visibility', 'allowedUids', 'mediaItems', 'authorName', 'authorHandle', 'authorAvatarColor', 'updatedAt'])) ||
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'paperStyle', 'visibility', 'allowedUids', 'mediaItems', 'songTitle', 'songArtist', 'songUrl', 'songStoragePath', 'isReel', 'authorName', 'authorHandle', 'authorAvatarColor', 'updatedAt'])) ||
                          // Signed-in reader increments/decrements likeCount by 1
                          ((existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || ('allowedUids' in existing() && request.auth.uid in existing().allowedUids)) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt']) &&
@@ -286,7 +312,11 @@ service cloud.firestore {
                          // Signed-in reader increments commentCount by 1
                          ((existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || ('allowedUids' in existing() && request.auth.uid in existing().allowedUids)) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt']) &&
-                          incoming().commentCount == existing().commentCount + 1)
+                          incoming().commentCount == existing().commentCount + 1) ||
+                         // Signed-in reader increments viewCount by 1
+                         ((existing().visibility == 'PUBLIC' || existing().authorId == request.auth.uid || ('allowedUids' in existing() && request.auth.uid in existing().allowedUids)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'updatedAt']) &&
+                          incoming().viewCount == (('viewCount' in existing()) ? existing().viewCount + 1 : 1))
                        );
 
       allow delete: if isSignedIn() && isValidId(noteId) && existing().authorId == request.auth.uid;
@@ -352,6 +382,27 @@ service cloud.firestore {
                                isValidProfileView(incoming());
 
       allow delete: if isOwner(userId) && isValidId(viewerUid);
+    }
+
+    match /users/{userId}/notifications/{notificationId} {
+      // Only the recipient can read their own activity notifications
+      allow get, list: if isOwner(userId);
+
+      // Any signed-in user (not self) can create a notification for another user
+      allow create: if isSignedIn() && isValidId(userId) && isValidId(notificationId) &&
+                       request.auth.uid != userId &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().read == false &&
+                       incoming().keys().hasAll(['type', 'actorUid', 'actorName', 'actorHandle', 'actorAvatarColor', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['type', 'actorUid', 'actorName', 'actorHandle', 'actorAvatarColor', 'actorAvatarUrl', 'targetNoteId', 'targetNoteTitle', 'isReel', 'message', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      // Only recipient can mark notification as read/unread
+      allow update: if isOwner(userId) && isValidId(notificationId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+                       incoming().read is bool;
+
+      allow delete: if isOwner(userId) && isValidId(notificationId);
     }
 
     // --- FRIENDSHIPS ---

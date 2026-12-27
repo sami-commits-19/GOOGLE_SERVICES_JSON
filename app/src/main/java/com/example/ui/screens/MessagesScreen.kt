@@ -20,9 +20,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.AppNotificationUi
 import com.example.data.model.ConversationPreview
 import com.example.data.model.FriendshipEntity
 import com.example.data.model.FriendshipStatus
+import com.example.data.model.NotificationType
 import com.example.data.model.UserProfileEntity
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.UserAvatar
@@ -49,7 +56,13 @@ fun MessagesScreen(
     friendships: Map<String, FriendshipEntity>,
     conversations: List<ConversationPreview>,
     onOpenChat: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notifications: List<AppNotificationUi> = emptyList(),
+    unreadNotificationsCount: Int = 0,
+    followingIds: Set<String> = emptySet(),
+    onOpenNotifications: () -> Unit = {},
+    onNotificationClick: (AppNotificationUi) -> Unit = {},
+    onToggleFollowFromNotification: ((AppNotificationUi) -> Unit)? = null
 ) {
     val quickChatUsers = remember(allUsers, friendships, currentUser.uid) {
         val friendIds = friendships
@@ -80,6 +93,124 @@ fun MessagesScreen(
                 contentPadding = PaddingValues(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Instagram & TikTok-style Activity & Notifications section inside Inbox
+                item(key = "inbox_activity_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.notifications_section_inbox),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (unreadNotificationsCount > 0) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondary
+                                ) {
+                                    Text(
+                                        text = if (unreadNotificationsCount > 99) "99+"
+                                        else unreadNotificationsCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        TextButton(
+                            onClick = onOpenNotifications,
+                            modifier = Modifier.testTag("inbox_see_all_notifications")
+                        ) {
+                            Text(stringResource(R.string.action_see_all))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (notifications.isEmpty()) {
+                    item(key = "inbox_activity_empty") {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clickable(onClick = onOpenNotifications)
+                                .testTag("inbox_activity_empty_card"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Notifications,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Follows, Likes, Comments, Shares & Downloads",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Activity notifications with user @ID appear here.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(notifications.take(4), key = { "inbox_notif_${it.id}" }) { notification ->
+                        NotificationRowCard(
+                            notification = notification,
+                            isFollowingActor = notification.actorUid in followingIds,
+                            onClick = { onNotificationClick(notification) },
+                            onToggleFollow = if (
+                                notification.type == NotificationType.FOLLOW &&
+                                onToggleFollowFromNotification != null
+                            ) {
+                                { onToggleFollowFromNotification(notification) }
+                            } else null,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
                 if (quickChatUsers.isNotEmpty()) {
                     item(key = "quick_chat_label") {
                         Text(

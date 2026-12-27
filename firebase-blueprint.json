@@ -2,12 +2,16 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Public social profile card for a NoteCircle member (no PII such as email or phone).",
+      "description": "Public social profile card for a Social World member (no PII such as email, phone, or password).",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
         "handle": { "type": "string", "description": "Unique lowercase @handle ID (3-20 chars)." },
         "displayName": { "type": "string", "description": "Public display name (1-60 chars)." },
+        "nickname": { "type": "string", "description": "Optional public nickname (0-30 chars)." },
+        "avatarUrl": { "type": "string", "description": "Optional Firebase Storage profile photo download URL (0-1000 chars)." },
+        "avatarStoragePath": { "type": "string", "description": "Optional Storage object path for profile photo cleanup (0-300 chars)." },
+        "city": { "type": "string", "description": "Optional city/area (e.g., Munshiganj, Munshiganj Sadar) for friend suggestions (0-60 chars)." },
         "bio": { "type": "string", "description": "Short public bio (0-160 chars)." },
         "avatarColorHex": { "type": "string", "description": "Hex badge color (e.g., #1E3A5F)." },
         "profileVisibility": { "type": "string", "enum": ["PUBLIC"], "description": "Controls public discoverability." },
@@ -231,6 +235,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["communityId", "authorId", "authorName", "authorHandle", "authorAvatarColor", "title", "content", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time activity notification (follow, like, comment, share, download) delivered privately to a user.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["FOLLOW", "LIKE", "COMMENT", "SHARE", "DOWNLOAD"] },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorHandle": { "type": "string" },
+        "actorAvatarColor": { "type": "string" },
+        "actorAvatarUrl": { "type": "string" },
+        "targetNoteId": { "type": "string" },
+        "targetNoteTitle": { "type": "string" },
+        "isReel": { "type": "boolean" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "actorUid", "actorName", "actorHandle", "actorAvatarColor", "message", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -293,6 +317,10 @@
     "/communities/{communityId}/posts/{postId}": {
       "schema": { "$ref": "#/entities/CommunityPost" },
       "description": "Posts shared inside a community."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Private activity notifications readable only by the recipient user."
     }
   }
 }

@@ -1,6 +1,6 @@
 {
-  "name": "NoteCircle",
-  "description": "Share notes freely, read others' notes, make friends, and message each other in real time with your personal profile ID.",
+  "name": "Social World",
+  "description": "Connect with friends in Munshiganj and beyond. Share notes, photos, videos, 24h stories with music, communities, and real-time chats.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

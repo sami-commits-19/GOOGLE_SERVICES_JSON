@@ -30,8 +30,34 @@ data class UserProfileEntity(
     val bio: String,
     val avatarColorHex: String,
     val isCurrentUser: Boolean = false,
-    val joinedAt: Long = System.currentTimeMillis()
+    val joinedAt: Long = System.currentTimeMillis(),
+    val nickname: String = "",
+    val avatarUrl: String = "",
+    val avatarStoragePath: String = "",
+    val city: String = ""
 )
+
+object CitySuggestions {
+    const val DEFAULT_CITY = "Munshiganj"
+    val MUNSHIGANJ_AREAS = listOf(
+        "Munshiganj",
+        "Munshiganj Sadar",
+        "Tongibari",
+        "Sirajdikhan",
+        "Louhajang",
+        "Sreenagar",
+        "Gazaria"
+    )
+
+    fun isMunshiganj(city: String): Boolean {
+        val norm = city.trim().lowercase()
+        if (norm.isEmpty()) return false
+        return norm.contains("munshiganj") ||
+            norm.contains("munshigonj") ||
+            norm.contains("munshignaj") ||
+            MUNSHIGANJ_AREAS.drop(1).any { norm.contains(it.lowercase()) }
+    }
+}
 
 @Entity(tableName = "notes")
 data class NoteEntity(
@@ -50,7 +76,13 @@ data class NoteEntity(
     val isLikedByMe: Boolean = false,
     val commentsCount: Int = 0,
     val isBookmarked: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val songTitle: String = "",
+    val songArtist: String = "",
+    val songUrl: String = "",
+    val songStoragePath: String = "",
+    val isReel: Boolean = false,
+    val viewCount: Int = 0
 )
 
 @Entity(

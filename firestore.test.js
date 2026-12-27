@@ -59,13 +59,17 @@ test("Profiles and unique handles enforce ownership and schema", async () => {
     bobDb.collection("handles").doc("alice_notes").set({ uid: BOB_UID, createdAt: ts })
   );
 
-  // Alice creates valid profile (no PII)
+  // Alice creates valid profile (no PII) with Social World fields
   await assertSucceeds(
     aliceDb.collection("profiles").doc(ALICE_UID).set({
       uid: ALICE_UID,
       handle: "alice_notes",
       displayName: "Alice Rahman",
-      bio: "Hello NoteCircle!",
+      nickname: "Ali",
+      avatarUrl: "https://firebasestorage.googleapis.com/v0/b/test/o/alice.jpg?alt=media",
+      avatarStoragePath: `avatars/${ALICE_UID}/profile.jpg`,
+      city: "Munshiganj Sadar",
+      bio: "Hello Social World!",
       avatarColorHex: "#1E3A5F",
       profileVisibility: "PUBLIC",
       createdAt: ts,
@@ -73,7 +77,7 @@ test("Profiles and unique handles enforce ownership and schema", async () => {
     })
   );
 
-  // Reject ghost/PII field on profile
+  // Reject ghost/PII field (email/password) on profile
   await assertFails(
     bobDb.collection("profiles").doc(BOB_UID).set({
       uid: BOB_UID,
@@ -85,6 +89,28 @@ test("Profiles and unique handles enforce ownership and schema", async () => {
       email: "bob@example.com",
       createdAt: ts,
       updatedAt: ts,
+    })
+  );
+  await assertFails(
+    bobDb.collection("profiles").doc(BOB_UID).set({
+      uid: BOB_UID,
+      handle: "bob_notes",
+      displayName: "Bob",
+      bio: "Hi",
+      avatarColorHex: "#D96240",
+      profileVisibility: "PUBLIC",
+      password: "secret",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Alice can update nickname and city
+  await assertSucceeds(
+    aliceDb.collection("profiles").doc(ALICE_UID).update({
+      nickname: "Alee",
+      city: "Tongibari, Munshiganj",
+      updatedAt: nowMinus(),
     })
   );
 
@@ -541,6 +567,115 @@ test("Communities allow create, join, memberCount update, and posts", async () =
   );
   await assertSucceeds(
     aliceDb.collection("communities").doc("comm_poetry").collection("posts").get()
+  );
+});
+
+test("Notifications enforce recipient privacy, actor integrity, and mark-read", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const carolDb = testEnv.authenticatedContext(CAROL_UID).firestore();
+  const ts = nowMinus(2000);
+
+  // Bob sends a FOLLOW notification to Alice
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_follow").set({
+      type: "FOLLOW",
+      actorUid: BOB_UID,
+      actorName: "Bob",
+      actorHandle: "bob_notes",
+      actorAvatarColor: "#D96240",
+      actorAvatarUrl: "",
+      targetNoteId: "",
+      targetNoteTitle: "",
+      isReel: false,
+      message: "started following you",
+      read: false,
+      createdAt: ts,
+    })
+  );
+
+  // Bob sends a DOWNLOAD notification to Alice
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_dl").set({
+      type: "DOWNLOAD",
+      actorUid: BOB_UID,
+      actorName: "Bob",
+      actorHandle: "bob_notes",
+      actorAvatarColor: "#D96240",
+      targetNoteId: "note_1",
+      targetNoteTitle: "Padma Sunset",
+      isReel: true,
+      message: "downloaded your reel",
+      read: false,
+      createdAt: ts,
+    })
+  );
+
+  // Spoofed actorUid rejected
+  await assertFails(
+    carolDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_spoof").set({
+      type: "LIKE",
+      actorUid: BOB_UID,
+      actorName: "Bob",
+      actorHandle: "bob_notes",
+      actorAvatarColor: "#D96240",
+      message: "liked your post",
+      read: false,
+      createdAt: ts,
+    })
+  );
+
+  // Self-notification rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_self").set({
+      type: "LIKE",
+      actorUid: ALICE_UID,
+      actorName: "Alice",
+      actorHandle: "alice_notes",
+      actorAvatarColor: "#1E3A5F",
+      message: "liked your post",
+      read: false,
+      createdAt: ts,
+    })
+  );
+
+  // Pre-marked read:true on create rejected
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_read").set({
+      type: "SHARE",
+      actorUid: BOB_UID,
+      actorName: "Bob",
+      actorHandle: "bob_notes",
+      actorAvatarColor: "#D96240",
+      message: "shared your post",
+      read: true,
+      createdAt: ts,
+    })
+  );
+
+  // Only Alice can read/list her notifications
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("notifications").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("notifications").get());
+  await assertFails(carolDb.collection("users").doc(ALICE_UID).collection("notifications").get());
+
+  // Alice can mark as read, Bob cannot
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_follow").update({ read: true })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_follow").update({ read: true })
+  );
+  // Alice cannot alter notification message
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_follow").update({
+      read: true,
+      message: "tampered",
+    })
+  );
+
+  // Alice can delete her notification
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("notifications").doc("n_dl").delete()
   );
 });
 

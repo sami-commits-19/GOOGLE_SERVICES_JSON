@@ -6,7 +6,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +45,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -105,7 +118,8 @@ fun UserAvatar(
     size: Dp = 44.dp,
     modifier: Modifier = Modifier,
     borderColor: Color? = null,
-    borderWidth: Dp = 0.dp
+    borderWidth: Dp = 0.dp,
+    avatarUrl: String? = null
 ) {
     val bgColor = parseColorSafe(colorHex)
     Surface(
@@ -124,6 +138,14 @@ fun UserAvatar(
                 fontSize = (size.value * 0.36f).sp,
                 maxLines = 1
             )
+            if (!avatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = name,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
         }
     }
 }
@@ -190,12 +212,17 @@ fun PaperNoteCard(
     mediaItems: List<MediaItemUi> = emptyList(),
     activeVideoKey: String? = null,
     onVideoActivated: (String?) -> Unit = {},
-    onMediaClick: (List<MediaItemUi>, Int) -> Unit = { _, _ -> }
+    onMediaClick: (List<MediaItemUi>, Int) -> Unit = { _, _ -> },
+    onShareClick: (() -> Unit)? = null,
+    onCopyLinkClick: (() -> Unit)? = null,
+    onDownloadClick: (() -> Unit)? = null
 ) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val paper = PaperStyle.fromKey(note.paperStyle)
     val bgColor = if (darkTheme) paper.darkBg else paper.lightBg
     val borderColor = if (darkTheme) paper.darkBorder else paper.lightBorder
+    var playbackSpeed by remember(note.id) { mutableFloatStateOf(1f) }
+    var showMoreMenu by remember(note.id) { mutableStateOf(false) }
 
     val likeColor by animateColorAsState(
         targetValue = if (note.isLikedByMe) MaterialTheme.colorScheme.secondary
@@ -273,122 +300,230 @@ fun PaperNoteCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (note.title.isNotBlank()) {
-                Text(
-                    text = note.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            Text(
-                text = note.content,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                maxLines = previewMaxLines,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (mediaItems.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                MediaCarousel(
-                    mediaItems = mediaItems,
-                    noteId = note.id,
-                    activeVideoKey = activeVideoKey,
-                    onVideoActivated = onVideoActivated,
-                    onMediaClick = onMediaClick
-                )
-            } else if (!note.imageUri.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                AsyncImage(
-                    model = note.imageUri,
-                    contentDescription = stringResource(R.string.cd_note_photo),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 10f)
-                        .clip(RoundedCornerShape(14.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
+            // TikTok + Instagram Style Content + Right-side 5-option vertical action rail
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onLikeClick)
-                            .testTag("like_button_${note.id}")
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (note.isLikedByMe) Icons.Filled.Favorite
-                            else Icons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(R.string.cd_like),
-                            tint = likeColor,
-                            modifier = Modifier.size(20.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    if (note.title.isNotBlank()) {
+                        Text(
+                            text = note.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
+
+                    Text(
+                        text = note.content,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                        maxLines = previewMaxLines,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    if (mediaItems.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        MediaCarousel(
+                            mediaItems = mediaItems,
+                            noteId = note.id,
+                            activeVideoKey = activeVideoKey,
+                            onVideoActivated = onVideoActivated,
+                            onMediaClick = onMediaClick,
+                            playbackSpeed = playbackSpeed
+                        )
+                    } else if (!note.imageUri.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        AsyncImage(
+                            model = note.imageUri,
+                            contentDescription = stringResource(R.string.cd_note_photo),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 10f)
+                                .clip(RoundedCornerShape(14.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+
+                    if (note.songTitle.isNotBlank() || note.songUrl.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        PostMusicPill(
+                            songTitle = note.songTitle,
+                            songArtist = note.songArtist,
+                            songUrl = note.songUrl
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Visibility,
+                                contentDescription = stringResource(R.string.cd_views),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${note.viewCount} views",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontFamily = JetBrainsMonoFontFamily
+                            )
+                        }
+                        if (playbackSpeed != 1f) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "${playbackSpeed}x",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Right-side 5-option vertical action rail: 1. Like, 2. Comment, 3. Share, 4. Save, 5. Three-dot
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // 1. Like
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconButton(
+                            onClick = onLikeClick,
+                            modifier = Modifier.testTag("like_button_${note.id}")
+                        ) {
+                            Icon(
+                                imageVector = if (note.isLikedByMe) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = stringResource(R.string.cd_like),
+                                tint = likeColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                         Text(
                             text = note.likesCount.toString(),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelSmall,
                             color = likeColor,
                             fontFamily = JetBrainsMonoFontFamily
                         )
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onCommentClick)
-                            .testTag("comment_button_${note.id}")
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChatBubbleOutline,
-                            contentDescription = stringResource(R.string.cd_comment),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(19.dp)
-                        )
+                    // 2. Comment
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconButton(
+                            onClick = onCommentClick,
+                            modifier = Modifier.testTag("comment_button_${note.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChatBubbleOutline,
+                                contentDescription = stringResource(R.string.cd_comment),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                         Text(
                             text = note.commentsCount.toString(),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = JetBrainsMonoFontFamily
                         )
                     }
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CategoryPill(category = note.category)
+                    // 3. Share
+                    IconButton(
+                        onClick = { onShareClick?.invoke() ?: onCopyLinkClick?.invoke() },
+                        modifier = Modifier.testTag("share_button_${note.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = stringResource(R.string.cd_share),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+
+                    // 4. Save
                     IconButton(
                         onClick = onBookmarkClick,
                         modifier = Modifier.testTag("bookmark_button_${note.id}")
                     ) {
                         Icon(
-                            imageVector = if (note.isBookmarked) Icons.Filled.Bookmark
-                            else Icons.Outlined.BookmarkBorder,
+                            imageVector = if (note.isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = stringResource(R.string.cd_bookmark),
-                            tint = if (note.isBookmarked) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (note.isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
                         )
+                    }
+
+                    // 5. Three-dot Menu (Play speed, Download with branding, Post URL)
+                    Box {
+                        IconButton(
+                            onClick = { showMoreMenu = true },
+                            modifier = Modifier.testTag("post_more_button_${note.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.cd_more),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            if (onDownloadClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Download (with branding)") },
+                                    leadingIcon = { Icon(Icons.Outlined.Download, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onDownloadClick()
+                                    }
+                                )
+                            }
+                            if (onCopyLinkClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Copy Post URL") },
+                                    leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onCopyLinkClick()
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            listOf(0.5f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                                val label = if (speed == 1f) "Speed: 1x (Normal)" else "Speed: ${speed}x"
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (playbackSpeed == speed) "$label  ✓" else label,
+                                            fontWeight = if (playbackSpeed == speed) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    leadingIcon = { Icon(Icons.Outlined.Speed, contentDescription = null) },
+                                    onClick = {
+                                        playbackSpeed = speed
+                                        showMoreMenu = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }

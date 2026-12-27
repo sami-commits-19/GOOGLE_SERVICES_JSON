@@ -16,15 +16,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,10 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.CitySuggestions
 import com.example.data.model.FriendshipEntity
 import com.example.data.model.FriendshipStatus
 import com.example.data.model.UserProfileEntity
 import com.example.ui.components.EmptyStateView
+import com.example.ui.components.MunshiganjSuggestionsCarousel
 import com.example.ui.components.UserAvatar
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
@@ -61,15 +69,50 @@ fun FriendsScreen(
     onAddFriend: (UserProfileEntity) -> Unit,
     onCancelRequest: (UserProfileEntity) -> Unit,
     onMessageClick: (UserProfileEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dismissedSuggestionIds: Set<String> = emptySet(),
+    onDismissSuggestion: (UserProfileEntity) -> Unit = {},
+    followingIds: Set<String> = emptySet(),
+    onToggleFollow: ((UserProfileEntity) -> Unit)? = null
 ) {
-    val others = remember(allUsers, currentUser.uid, searchQuery) {
+    var cityFilter by remember { mutableStateOf("All") }
+    val cityFilterOptions = remember(currentUser.city) {
+        buildList {
+            add("All")
+            add("Munshiganj")
+            if (currentUser.city.isNotBlank() && !CitySuggestions.isMunshiganj(currentUser.city)) {
+                add(currentUser.city)
+            }
+        }
+    }
+
+    val munshiganjSuggestions = remember(allUsers, currentUser.uid, friendships, dismissedSuggestionIds) {
         allUsers.filter { user ->
-            user.uid != currentUser.uid && (
-                searchQuery.isBlank() ||
-                    user.displayName.contains(searchQuery, ignoreCase = true) ||
-                    user.handle.contains(searchQuery, ignoreCase = true) ||
-                    user.bio.contains(searchQuery, ignoreCase = true)
+            user.uid != currentUser.uid &&
+                user.uid !in dismissedSuggestionIds &&
+                CitySuggestions.isMunshiganj(user.city) &&
+                friendships[user.uid]?.status != FriendshipStatus.FRIEND.name &&
+                friendships[user.uid]?.status != FriendshipStatus.REQUEST_RECEIVED.name
+        }
+    }
+
+    val others = remember(allUsers, currentUser.uid, searchQuery, cityFilter) {
+        val rawQuery = searchQuery.trim()
+        val cleanQuery = rawQuery.removePrefix("@")
+        allUsers.filter { user ->
+            val matchesCity = when (cityFilter) {
+                "All" -> true
+                "Munshiganj" -> CitySuggestions.isMunshiganj(user.city)
+                else -> user.city.contains(cityFilter, ignoreCase = true)
+            }
+            user.uid != currentUser.uid && matchesCity && (
+                cleanQuery.isBlank() ||
+                    user.displayName.contains(rawQuery, ignoreCase = true) ||
+                    user.displayName.contains(cleanQuery, ignoreCase = true) ||
+                    user.nickname.contains(cleanQuery, ignoreCase = true) ||
+                    user.handle.removePrefix("@").contains(cleanQuery, ignoreCase = true) ||
+                    user.city.contains(cleanQuery, ignoreCase = true) ||
+                    user.bio.contains(cleanQuery, ignoreCase = true)
                 )
         }
     }
@@ -130,13 +173,46 @@ fun FriendsScreen(
                         .fillMaxWidth()
                         .testTag("friends_search_input")
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(cityFilterOptions, key = { it }) { option ->
+                        FilterChip(
+                            selected = cityFilter == option,
+                            onClick = { cityFilter = option },
+                            label = { Text(option) },
+                            leadingIcon = if (option != "All") {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocationOn,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            shape = RoundedCornerShape(50)
+                        )
+                    }
+                }
             }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp, top = 4.dp),
+                contentPadding = PaddingValues(bottom = 96.dp, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Facebook-style Munshiganj City Friend Suggestions Carousel
+                item(key = "munshiganj_suggestions") {
+                    MunshiganjSuggestionsCarousel(
+                        title = stringResource(R.string.section_munshiganj_suggestions),
+                        suggestedUsers = munshiganjSuggestions,
+                        friendships = friendships,
+                        onUserClick = onUserClick,
+                        onAddFriend = onAddFriend,
+                        onCancelRequest = onCancelRequest,
+                        onDismissSuggestion = onDismissSuggestion,
+                        showEmptyNotice = true
+                    )
+                }
+
                 if (requests.isNotEmpty()) {
                     item(key = "hdr_requests") {
                         SectionTitle(
@@ -146,9 +222,11 @@ fun FriendsScreen(
                     items(requests, key = { "req_${it.uid}" }) { user ->
                         RequestUserCard(
                             user = user,
+                            isFollowing = user.uid in followingIds,
                             onUserClick = { onUserClick(user.uid) },
                             onAccept = { onAcceptRequest(user) },
-                            onDecline = { onDeclineRequest(user) }
+                            onDecline = { onDeclineRequest(user) },
+                            onToggleFollow = onToggleFollow?.let { cb -> { cb(user) } }
                         )
                     }
                 }
@@ -162,8 +240,10 @@ fun FriendsScreen(
                     items(myFriends, key = { "fr_${it.uid}" }) { user ->
                         FriendRowCard(
                             user = user,
+                            isFollowing = user.uid in followingIds,
                             onUserClick = { onUserClick(user.uid) },
-                            onMessageClick = { onMessageClick(user) }
+                            onMessageClick = { onMessageClick(user) },
+                            onToggleFollow = onToggleFollow?.let { cb -> { cb(user) } }
                         )
                     }
                 }
@@ -178,9 +258,11 @@ fun FriendsScreen(
                         DiscoverUserCard(
                             user = user,
                             isRequested = isRequested,
+                            isFollowing = user.uid in followingIds,
                             onUserClick = { onUserClick(user.uid) },
                             onAddClick = { onAddFriend(user) },
-                            onCancelClick = { onCancelRequest(user) }
+                            onCancelClick = { onCancelRequest(user) },
+                            onToggleFollow = onToggleFollow?.let { cb -> { cb(user) } }
                         )
                     }
                 }
@@ -204,20 +286,23 @@ private fun SectionTitle(title: String) {
         text = title,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 6.dp, start = 20.dp, end = 16.dp)
     )
 }
 
 @Composable
 private fun RequestUserCard(
     user: UserProfileEntity,
+    isFollowing: Boolean,
     onUserClick: () -> Unit,
     onAccept: () -> Unit,
-    onDecline: () -> Unit
+    onDecline: () -> Unit,
+    onToggleFollow: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .clickable(onClick = onUserClick)
             .testTag("request_card_${user.uid}"),
         shape = RoundedCornerShape(18.dp),
@@ -232,26 +317,46 @@ private fun RequestUserCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                UserAvatar(name = user.displayName, colorHex = user.avatarColorHex, size = 48.dp)
+                UserAvatar(
+                    name = user.displayName,
+                    colorHex = user.avatarColorHex,
+                    avatarUrl = user.avatarUrl,
+                    size = 48.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = user.displayName,
+                        text = if (user.nickname.isNotBlank()) "${user.displayName} (${user.nickname})"
+                        else user.displayName,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "@${user.handle}",
+                        text = buildString {
+                            append("@${user.handle}")
+                            if (user.city.isNotBlank()) append(" • ${user.city}")
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = JetBrainsMonoFontFamily,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = user.bio,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    if (user.bio.isNotBlank()) {
+                        Text(
+                            text = user.bio,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (onToggleFollow != null) {
+                    FollowPillButton(
+                        userId = user.uid,
+                        isFollowing = isFollowing,
+                        onClick = onToggleFollow
                     )
                 }
             }
@@ -285,12 +390,15 @@ private fun RequestUserCard(
 @Composable
 private fun FriendRowCard(
     user: UserProfileEntity,
+    isFollowing: Boolean,
     onUserClick: () -> Unit,
-    onMessageClick: () -> Unit
+    onMessageClick: () -> Unit,
+    onToggleFollow: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .clickable(onClick = onUserClick)
             .testTag("friend_card_${user.uid}"),
         shape = RoundedCornerShape(18.dp),
@@ -302,7 +410,12 @@ private fun FriendRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            UserAvatar(name = user.displayName, colorHex = user.avatarColorHex, size = 46.dp)
+            UserAvatar(
+                name = user.displayName,
+                colorHex = user.avatarColorHex,
+                avatarUrl = user.avatarUrl,
+                size = 46.dp
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = user.displayName,
@@ -311,25 +424,44 @@ private fun FriendRowCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "@${user.handle}",
+                    text = buildString {
+                        append("@${user.handle}")
+                        if (user.city.isNotBlank()) append(" • ${user.city}")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = JetBrainsMonoFontFamily,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            FilledTonalButton(
-                onClick = onMessageClick,
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                modifier = Modifier.testTag("message_friend_${user.uid}")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.action_message))
+                if (onToggleFollow != null) {
+                    FollowPillButton(
+                        userId = user.uid,
+                        isFollowing = isFollowing,
+                        onClick = onToggleFollow
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onMessageClick,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("message_friend_${user.uid}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = stringResource(R.string.action_message),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    if (onToggleFollow == null) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_message))
+                    }
+                }
             }
         }
     }
@@ -339,71 +471,158 @@ private fun FriendRowCard(
 private fun DiscoverUserCard(
     user: UserProfileEntity,
     isRequested: Boolean,
+    isFollowing: Boolean,
     onUserClick: () -> Unit,
     onAddClick: () -> Unit,
-    onCancelClick: () -> Unit
+    onCancelClick: () -> Unit,
+    onToggleFollow: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .clickable(onClick = onUserClick)
             .testTag("discover_card_${user.uid}"),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            UserAvatar(name = user.displayName, colorHex = user.avatarColorHex, size = 46.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = user.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                UserAvatar(
+                    name = user.displayName,
+                    colorHex = user.avatarColorHex,
+                    avatarUrl = user.avatarUrl,
+                    size = 46.dp
                 )
-                Text(
-                    text = "@${user.handle}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = user.bio,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (isRequested) {
-                OutlinedButton(
-                    onClick = onCancelClick,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag("cancel_request_${user.uid}")
-                ) {
-                    Text(stringResource(R.string.action_requested))
-                }
-            } else {
-                Button(
-                    onClick = onAddClick,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag("add_friend_${user.uid}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PersonAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (user.nickname.isNotBlank()) "${user.displayName} (${user.nickname})"
+                        else user.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add")
+                    Text(
+                        text = buildString {
+                            append("@${user.handle}")
+                            if (user.city.isNotBlank()) append(" • ${user.city}")
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (user.bio.isNotBlank()) {
+                        Text(
+                            text = user.bio,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onToggleFollow != null) {
+                    if (isFollowing) {
+                        OutlinedButton(
+                            onClick = onToggleFollow,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("search_following_${user.uid}")
+                        ) {
+                            Text(stringResource(R.string.action_following))
+                        }
+                    } else {
+                        Button(
+                            onClick = onToggleFollow,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("search_follow_${user.uid}")
+                        ) {
+                            Text(stringResource(R.string.action_follow))
+                        }
+                    }
+                }
+                if (isRequested) {
+                    OutlinedButton(
+                        onClick = onCancelClick,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cancel_request_${user.uid}")
+                    ) {
+                        Text(stringResource(R.string.action_requested))
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = onAddClick,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("add_friend_${user.uid}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PersonAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowPillButton(
+    userId: String,
+    isFollowing: Boolean,
+    onClick: () -> Unit
+) {
+    if (isFollowing) {
+        OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.testTag("search_following_$userId")
+        ) {
+            Text(
+                text = stringResource(R.string.action_following),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    } else {
+        Button(
+            onClick = onClick,
+            shape = RoundedCornerShape(50),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.testTag("search_follow_$userId")
+        ) {
+            Text(
+                text = stringResource(R.string.action_follow),
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }

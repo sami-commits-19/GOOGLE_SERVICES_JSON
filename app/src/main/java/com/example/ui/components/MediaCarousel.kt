@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -69,7 +70,8 @@ fun MediaCarousel(
     activeVideoKey: String?,
     onVideoActivated: (String?) -> Unit,
     onMediaClick: (List<MediaItemUi>, Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playbackSpeed: Float = 1f
 ) {
     if (mediaItems.isEmpty()) return
 
@@ -119,6 +121,7 @@ fun MediaCarousel(
                     InlineVideoPlayer(
                         url = item.url,
                         isPlayingRequested = isSelectedPlaying,
+                        playbackSpeed = playbackSpeed,
                         onTogglePlay = { shouldPlay ->
                             onVideoActivated(if (shouldPlay) videoKey else null)
                         },
@@ -212,7 +215,8 @@ fun InlineVideoPlayer(
     isPlayingRequested: Boolean,
     onTogglePlay: (Boolean) -> Unit,
     onOpenFullscreen: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playbackSpeed: Float = 1f
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -245,6 +249,10 @@ fun InlineVideoPlayer(
 
     LaunchedEffect(isPlayingRequested) {
         exoPlayer.playWhenReady = isPlayingRequested
+    }
+
+    LaunchedEffect(playbackSpeed) {
+        exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
     }
 
     LaunchedEffect(isMuted) {

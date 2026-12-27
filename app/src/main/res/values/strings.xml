@@ -1,29 +1,111 @@
 <resources>
-    <string name="app_name">NoteCircle</string>
-    <string name="tagline">Write freely. Share thoughts. Connect with your circle.</string>
+    <string name="app_name">Social World</string>
+    <string name="company_name">Social World Media</string>
+    <string name="studio_name">EZ7 Studio</string>
+    <string name="intro_powered_label">Powered by</string>
+    <string name="intro_produced_label">Produced by</string>
+    <string name="intro_welcome">Welcome to Social World</string>
+    <string name="intro_subtitle">Connecting Munshiganj &amp; beyond</string>
+    <string name="intro_presented_by">Presented by</string>
+    <string name="intro_tap_continue">Tap anywhere to continue</string>
+    <string name="tagline">Connect with Munshiganj &amp; friends everywhere.</string>
 
     <!-- Navigation -->
-    <string name="nav_feed">Notes</string>
-    <string name="nav_friends">Circle</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_inbox">Inbox</string>
+    <string name="nav_feed">Feed</string>
+    <string name="nav_friends">People</string>
     <string name="nav_messages">Chats</string>
-    <string name="nav_profile">My ID</string>
+    <string name="nav_profile">Profile</string>
+    <string name="create_sheet_title">Create on Social World</string>
+    <string name="create_story_label">Add Story</string>
+    <string name="create_story_desc">24-hour photo or video with any song</string>
+    <string name="create_photo_label">Photo / Post</string>
+    <string name="create_photo_desc">Share up to 10 photos, videos &amp; music</string>
+    <string name="create_reel_label">Reel / Video</string>
+    <string name="create_reel_desc">Share a vertical video reel with any song</string>
+    <string name="reels_section_title">Random Reels · Bangladesh</string>
+    <string name="reels_shuffle">Shuffle</string>
+    <string name="reels_empty_title">No Reels posted yet</string>
+    <string name="reels_empty_body">Be the first from Bangladesh to upload a viral Reel with music!</string>
+    <string name="reels_upload_cta">Upload Reel</string>
+    <string name="link_copied">Post link copied!</string>
+    <string name="share_to_friends_title">Share to Friends</string>
+    <string name="share_no_friends">Add friends or follow people to share directly in chat.</string>
+    <string name="cd_share">Share to friends</string>
+    <string name="cd_copy_link">Copy link</string>
+    <string name="cd_views">Views</string>
+    <string name="label_add_song">Attach Any Song</string>
+    <string name="action_pick_song_audio">Pick Song Audio (MP3/M4A)</string>
+    <string name="song_url_hint">Or paste direct audio URL (optional)</string>
+    <string name="bio_empty_tap">Tap to add your bio…</string>
+    <string name="tab_reels">Reels</string>
+    <string name="tab_posts">Posts</string>
+
+    <!-- Auth Options -->
+    <string name="auth_google_cta">Login with Google</string>
+    <string name="auth_phone_cta">Login with Phone Number</string>
+    <string name="auth_guest_cta">Continue as Guest</string>
+    <string name="auth_phone_title">Phone Number Login</string>
+    <string name="auth_phone_subtitle">Enter your mobile number to receive a 6-digit SMS code.</string>
+    <string name="auth_phone_label">Mobile Number</string>
+    <string name="auth_phone_hint">+8801XXXXXXXXX</string>
+    <string name="auth_send_code">Send Code</string>
+    <string name="auth_otp_label">6-digit OTP Code</string>
+    <string name="auth_verify_code">Verify &amp; Login</string>
+    <string name="auth_guest_banner">Guest Mode — Use locally for up to 7 days. Sign in anytime for friends, stories &amp; live chats.</string>
+    <string name="auth_guest_cta_days">Continue as Guest (%1$d days left)</string>
+    <string name="auth_guest_cta_one_day">Continue as Guest (1 day left)</string>
+    <string name="auth_guest_cta_hours">Continue as Guest (%1$dh left)</string>
+    <string name="guest_trial_days_left">Guest Trial · %1$d days left</string>
+    <string name="guest_trial_one_day_left">Guest Trial · 1 day left</string>
+    <string name="guest_trial_hours_left">Guest Trial · %1$dh left</string>
+    <string name="guest_trial_subtitle">Use Social World as a guest for 7 days. After that, login is required to continue.</string>
+    <string name="guest_trial_expired_title">7-Day Guest Trial Ended</string>
+    <string name="guest_trial_expired_body">You have used the guest account for more than 7 days. Please log in with Google or Phone Number to continue using Social World.</string>
+    <string name="guest_login_short">Login</string>
+    <string name="guest_notes_section">Your Local Guest Notes</string>
+    <string name="guest_notes_placeholder">Write a note while using Guest Mode…</string>
+    <string name="guest_notes_save">Save Note</string>
+    <string name="guest_notes_empty">No local notes yet. Write your first note above!</string>
+    <string name="guest_notes_hint">Saved on this device during your 7-day guest trial. Sign in to post publicly, follow friends &amp; chat live.</string>
+    <string name="guest_online_features_title">Sign In to Unlock Online Features</string>
+    <string name="cd_delete_guest_note">Delete guest note</string>
+    <string name="auth_security_note">Secure passwordless login via Google or Phone OTP. Your @ID identifies you across Social World.</string>
 
     <!-- Onboarding / ID Setup -->
-    <string name="welcome_title">Create your NoteCircle ID</string>
-    <string name="welcome_subtitle">Pick a name and unique @handle so people can read your notes, add you as a friend, and send messages.</string>
-    <string name="label_display_name">Display Name</string>
+    <string name="welcome_title">Create your Social World profile</string>
+    <string name="welcome_subtitle">Add your photo, full name, nickname, unique @username, and city so people in Munshiganj can find and add you.</string>
+    <string name="label_profile_photo">Profile Photo</string>
+    <string name="action_pick_photo">Add Photo</string>
+    <string name="action_change_photo">Change Photo</string>
+    <string name="label_display_name">Full Name</string>
     <string name="placeholder_display_name">e.g. Rahim Ahmed</string>
-    <string name="label_handle">Unique ID (@handle)</string>
-    <string name="placeholder_handle">e.g. rahim_notes</string>
+    <string name="label_nickname">Nickname</string>
+    <string name="placeholder_nickname">e.g. Munna</string>
+    <string name="label_handle">Username / ID (@handle)</string>
+    <string name="placeholder_handle">e.g. rahim_munshiganj</string>
+    <string name="label_city">City / Area</string>
+    <string name="placeholder_city">e.g. Munshiganj Sadar</string>
     <string name="label_bio">Short Bio</string>
-    <string name="placeholder_bio">What do you love writing about?</string>
-    <string name="label_avatar_color">Pick your badge color</string>
-    <string name="action_create_id">Enter NoteCircle</string>
-    <string name="error_name_required">Please enter your display name</string>
-    <string name="error_handle_invalid">Handle needs 3–20 letters, numbers, or underscores</string>
+    <string name="placeholder_bio">Say hello to friends in your city…</string>
+    <string name="label_avatar_color">Pick badge color (if no photo)</string>
+    <string name="action_create_id">Enter Social World</string>
+    <string name="error_name_required">Please enter your full name</string>
+    <string name="error_handle_invalid">Username needs 3–20 letters, numbers, or underscores</string>
     <string name="local_notice_title">Online Sync Enabled</string>
-    <string name="local_notice_body">Your ID, notes, friendships, and chats sync in real time across devices via your Google account.</string>
+    <string name="local_notice_body">Your profile, Munshiganj suggestions, posts, friendships, and chats sync in real time across devices.</string>
     <string name="action_sign_out">Sign Out</string>
+
+    <!-- Munshiganj Friend Suggestions -->
+    <string name="section_munshiganj_suggestions">People from Munshiganj</string>
+    <string name="section_munshiganj_feed">People in Munshiganj you may know</string>
+    <string name="munshiganj_empty_hint">No other Munshiganj members found yet. Set your city to Munshiganj and invite friends to join Social World!</string>
+    <string name="action_see_all">See all</string>
+    <string name="action_remove_suggestion">Remove</string>
+    <string name="action_join_now">Sign In to Join</string>
 
     <!-- Feed -->
     <string name="feed_composer_prompt">Share a note, thought, or story…</string>
@@ -107,9 +189,38 @@
     <string name="stat_friends">Friends</string>
     <string name="stat_saved">Saved</string>
     <string name="empty_my_notes_title">Your notebook is empty</string>
-    <string name="empty_my_notes_body">Tap the write button to publish your first note to NoteCircle.</string>
+    <string name="empty_my_notes_body">Tap the write button to publish your first post to Social World.</string>
     <string name="empty_saved_title">No saved notes yet</string>
     <string name="empty_saved_body">Bookmark any note you love to keep it handy here.</string>
+
+    <!-- Settings & 2-Step Verification -->
+    <string name="settings_title">Settings &amp; Privacy</string>
+    <string name="settings_account_section">Account &amp; Verification</string>
+    <string name="settings_privacy_section">2-Step Verification</string>
+    <string name="settings_password_section">Password &amp; Security</string>
+    <string name="settings_profile_section">Profile</string>
+    <string name="settings_2sv_title">2-Step Verification (6-digit PIN)</string>
+    <string name="settings_2sv_desc_on">Enabled · App asks for your 6-digit PIN whenever opened.</string>
+    <string name="settings_2sv_desc_off">Off · Turn on to lock your account with a 6-digit PIN.</string>
+    <string name="settings_change_pin">Update 2-Step PIN</string>
+    <string name="settings_update_password">Update Account Password</string>
+    <string name="settings_send_gmail_verify">Send Gmail Verification Link</string>
+    <string name="settings_send_reset_link">Send Password Link to Gmail</string>
+    <string name="settings_email_verified">Email Verified</string>
+    <string name="settings_email_unverified">Not Verified</string>
+    <string name="settings_phone_verified">Phone SMS OTP Verified</string>
+    <string name="settings_edit_profile_desc">Change profile photo, nickname, @username &amp; bio</string>
+    <string name="settings_otp_note">Phone login uses real 6-digit SMS OTP. Google/Gmail verification uses Google Sign-In &amp; Firebase verification links sent directly to your Gmail.</string>
+    <string name="two_step_screen_title">2-Step Verification</string>
+    <string name="two_step_screen_subtitle">Enter your 6-digit security PIN to unlock Social World.</string>
+    <string name="two_step_pin_label">6-digit PIN</string>
+    <string name="two_step_unlock_button">Unlock Account</string>
+    <string name="two_step_wrong_pin">Incorrect PIN. Please try again.</string>
+    <string name="two_step_setup_title">Set Up 2-Step Verification</string>
+    <string name="two_step_update_title">Update 2-Step PIN</string>
+    <string name="two_step_disable_title">Disable 2-Step Verification</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_edit_profile">Edit profile</string>
 
     <!-- Content descriptions -->
     <string name="cd_back">Navigate back</string>
@@ -134,7 +245,7 @@
     <string name="stat_views">Views</string>
     <string name="profile_views_title">Profile Views</string>
     <string name="profile_views_empty">No one has visited your profile yet.</string>
-    <string name="profile_views_subtitle">See who checked out your NoteCircle ID</string>
+    <string name="profile_views_subtitle">See who checked out your Social World profile</string>
     <string name="your_story">Your Story</string>
     <string name="story_create_title">New Story</string>
     <string name="story_pick_media">Pick Photo or Video</string>
@@ -159,4 +270,23 @@
     <string name="community_posts_empty">No posts in this group yet. Start the conversation!</string>
     <string name="cd_add_story">Create a new story</string>
     <string name="cd_music_playing">Story music</string>
+
+    <!-- Notifications & Activity -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_mark_all_read">Mark all read</string>
+    <string name="notifications_section_inbox">Activity &amp; Notifications</string>
+    <string name="notifications_empty_title">All caught up</string>
+    <string name="notifications_empty_body">When someone follows you, likes, comments, shares, or downloads your post, it will appear here with their @username.</string>
+    <string name="notifications_guest_banner">Sign in with Google or Phone to receive live follow, like, comment, share, and download notifications.</string>
+    <string name="cd_notifications">Open notifications</string>
+    <string name="cd_delete_notification">Remove notification</string>
+    <string name="action_follow_back">Follow Back</string>
+
+    <!-- Famous Poetry Quotes -->
+    <string name="poetry_section_title">Famous Poetry Quotes</string>
+    <string name="poetry_quote_copied">Poetry quote copied!</string>
+    <string name="poetry_copy_button">Copy Line</string>
+    <string name="poetry_see_all">See all quotes (%1$d)</string>
+    <string name="poetry_show_less">Show less</string>
+    <string name="cd_copy_quote">Copy poetry quote</string>
 </resources>

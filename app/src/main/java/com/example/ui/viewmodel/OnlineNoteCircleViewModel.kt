@@ -50,13 +50,13 @@ class OnlineNoteCircleViewModel(
     private val mediaStorage: MediaStorageRepository? = null
 ) : ViewModel() {
 
-    private val _selectedTab = MutableStateFlow(MainTab.FEED)
+    private val _selectedTab = MutableStateFlow(MainTab.HOME)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
 
     private val _backStack = MutableStateFlow<List<ScreenRoute>>(emptyList())
     val backStack: StateFlow<List<ScreenRoute>> = _backStack.asStateFlow()
 
-    private val _selectedFilter = MutableStateFlow("All")
+    private val _selectedFilter = MutableStateFlow("For You")
     val selectedFilter: StateFlow<String> = _selectedFilter.asStateFlow()
 
     private val _feedSearchQuery = MutableStateFlow("")
@@ -66,12 +66,16 @@ class OnlineNoteCircleViewModel(
     val peopleSearchQuery: StateFlow<String> = _peopleSearchQuery.asStateFlow()
 
     private val _likedNoteIds = MutableStateFlow<Set<String>>(emptySet())
+    private val viewedNoteIds = mutableSetOf<String>()
 
     private val _uploadProgress = MutableStateFlow<Float?>(null)
     val uploadProgress: StateFlow<Float?> = _uploadProgress.asStateFlow()
 
     private val _activeVideoKey = MutableStateFlow<String?>(null)
     val activeVideoKey: StateFlow<String?> = _activeVideoKey.asStateFlow()
+
+    private val _dismissedSuggestionIds = MutableStateFlow<Set<String>>(emptySet())
+    val dismissedSuggestionIds: StateFlow<Set<String>> = _dismissedSuggestionIds.asStateFlow()
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val toastMessage: SharedFlow<String> = _toastMessage.asSharedFlow()
@@ -148,7 +152,7 @@ class OnlineNoteCircleViewModel(
         emit(
             OnlineUiState(
                 isReady = true,
-                errorMessage = root.localizedMessage ?: "Failed to sync with NoteCircle cloud"
+                errorMessage = root.localizedMessage ?: "Failed to sync with Social World cloud"
             )
         )
     }.stateIn(
@@ -221,15 +225,49 @@ class OnlineNoteCircleViewModel(
                 emit(emptyList())
             }
 
+    fun dismissSuggestion(uid: String) {
+        _dismissedSuggestionIds.update { it + uid }
+    }
+
     fun saveProfile(
         displayName: String,
         handle: String,
         bio: String,
         avatarColorHex: String,
+        nickname: String = "",
+        city: String = "",
+        avatarImageUri: android.net.Uri? = null,
         onResult: (Result<UserProfileEntity>) -> Unit
     ) {
         viewModelScope.launch {
-            val result = repository.saveProfile(displayName, handle, bio, avatarColorHex)
+            var uploadedUrl = ""
+            var uploadedPath = ""
+            if (avatarImageUri != null) {
+                val storage = mediaStorage
+                if (storage != null) {
+                    val uploadRes = storage.uploadProfileAvatar(currentUserId, avatarImageUri)
+                    if (uploadRes.isSuccess) {
+                        val (url, path) = uploadRes.getOrThrow()
+                        uploadedUrl = url
+                        uploadedPath = path
+                    } else {
+                        _toastMessage.tryEmit(
+                            uploadRes.exceptionOrNull()?.message
+                                ?: "Photo upload skipped — profile saved with badge color."
+                        )
+                    }
+                }
+            }
+            val result = repository.saveProfile(
+                displayName = displayName,
+                rawHandle = handle,
+                bio = bio,
+                avatarColorHex = avatarColorHex,
+                nickname = nickname,
+                city = city,
+                avatarUrl = uploadedUrl,
+                avatarStoragePath = uploadedPath
+            )
             result.onSuccess {
                 _toastMessage.tryEmit("Profile saved as @${it.handle}")
                 onResult(Result.success(it.toUiModel(currentUserId)))
@@ -248,6 +286,13 @@ class OnlineNoteCircleViewModel(
         visibility: String,
         keptExistingMedia: List<MediaItemUi> = emptyList(),
         pendingMedia: List<PendingMedia> = emptyList(),
+        songTitle: String = "",
+        songArtist: String = "",
+        songAudioUri: android.net.Uri? = null,
+        songAudioMime: String? = null,
+        songAudioUrl: String = "",
+        existingSongStoragePath: String = "",
+        isReel: Boolean = false,
         onResult: (Result<Unit>) -> Unit
     ) {
         val me = uiState.value.currentUser
@@ -286,6 +331,29 @@ class OnlineNoteCircleViewModel(
                 emptyList()
             }
 
+            var finalSongUrl = songAudioUrl.trim()
+            var finalSongPath = existingSongStoragePath.trim()
+            if (songAudioUri != null) {
+                val storage = mediaStorage
+                if (storage != null) {
+                    val songRes = storage.uploadPostSongAudio(
+                        uid = currentUserId,
+                        noteId = targetNoteId,
+                        audioUri = songAudioUri,
+                        audioMime = songAudioMime
+                    )
+                    if (songRes.isSuccess) {
+                        val (url, path) = songRes.getOrThrow()
+                        finalSongUrl = url
+                        finalSongPath = path
+                    } else {
+                        _toastMessage.tryEmit(
+                            songRes.exceptionOrNull()?.message ?: "Audio upload skipped — song title still saved."
+                        )
+                    }
+                }
+            }
+
             val finalMedia = (keptExistingMedia.map { it.toCloud() } + newlyUploaded).take(MAX_MEDIA_PER_NOTE)
             val result = repository.saveNote(
                 editingNoteId = editingNoteId,
@@ -297,10 +365,21 @@ class OnlineNoteCircleViewModel(
                 paperStyle = paperStyle,
                 visibility = visibility,
                 friendUids = friendUids,
-                mediaItems = finalMedia
+                mediaItems = finalMedia,
+                songTitle = songTitle,
+                songArtist = songArtist,
+                songUrl = finalSongUrl,
+                songStoragePath = finalSongPath,
+                isReel = isReel
             )
             result.onSuccess {
-                _toastMessage.tryEmit(if (editingNoteId == null) "Note shared online!" else "Note updated!")
+                _toastMessage.tryEmit(
+                    when {
+                        editingNoteId != null -> "Post updated!"
+                        isReel -> "Reel shared!"
+                        else -> "Post shared online!"
+                    }
+                )
                 popRoute()
             }.onFailure {
                 if (newlyUploaded.isNotEmpty()) {
@@ -308,6 +387,25 @@ class OnlineNoteCircleViewModel(
                 }
             }
             onResult(result)
+        }
+    }
+
+    fun recordNoteView(noteId: String) {
+        if (noteId.isBlank() || !viewedNoteIds.add(noteId)) return
+        viewModelScope.launch {
+            repository.incrementViewCount(noteId)
+        }
+    }
+
+    fun shareNoteToFriend(targetUid: String, targetName: String, note: NoteEntity) {
+        val label = if (note.isReel) "Reel" else "Post"
+        val headline = note.title.ifBlank { note.content.take(70) }
+        val songSuffix = if (note.songTitle.isNotBlank()) "\n♪ ${note.songTitle}" else ""
+        val shareBody = "Shared a $label from @${note.authorHandle}:\n\"$headline\"$songSuffix\nhttps://socialworld.app/post/${note.id}"
+        viewModelScope.launch {
+            repository.sendMessage(targetUid, shareBody)
+                .onSuccess { _toastMessage.tryEmit("Shared with $targetName!") }
+                .onFailure { _toastMessage.tryEmit("Could not share post") }
         }
     }
 

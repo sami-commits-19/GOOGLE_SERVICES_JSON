@@ -214,7 +214,11 @@ class FirestoreNoteCircleRepository(
         displayName: String,
         rawHandle: String,
         bio: String,
-        avatarColorHex: String
+        avatarColorHex: String,
+        nickname: String = "",
+        city: String = "",
+        avatarUrl: String = "",
+        avatarStoragePath: String = ""
     ): Result<CloudUserProfile> {
         var path = "profiles"
         return try {
@@ -224,8 +228,12 @@ class FirestoreNoteCircleRepository(
             val cleanHandle = rawHandle.trim().lowercase().removePrefix("@")
                 .replace(Regex("[^a-z0-9_]"), "")
             val cleanBio = bio.trim().take(160)
-            require(cleanName.length in 1..60) { "Display name must be 1–60 characters" }
-            require(cleanHandle.length in 3..20) { "Handle needs 3–20 letters, numbers, or underscores" }
+            val cleanNickname = nickname.trim().take(30)
+            val cleanCity = city.trim().take(60)
+            val cleanAvatarUrl = avatarUrl.trim().take(1000)
+            val cleanAvatarPath = avatarStoragePath.trim().take(300)
+            require(cleanName.length in 1..60) { "Full name must be 1–60 characters" }
+            require(cleanHandle.length in 3..20) { "Username needs 3–20 letters, numbers, or underscores" }
 
             val profileRef = db.collection("profiles").document(uid)
             val existingSnap = profileRef.get().await()
@@ -259,6 +267,10 @@ class FirestoreNoteCircleRepository(
                         "uid" to uid,
                         "handle" to cleanHandle,
                         "displayName" to cleanName,
+                        "nickname" to cleanNickname,
+                        "city" to cleanCity,
+                        "avatarUrl" to cleanAvatarUrl,
+                        "avatarStoragePath" to cleanAvatarPath,
                         "bio" to cleanBio,
                         "avatarColorHex" to avatarColorHex,
                         "profileVisibility" to "PUBLIC",
@@ -271,6 +283,10 @@ class FirestoreNoteCircleRepository(
                     mapOf(
                         "handle" to cleanHandle,
                         "displayName" to cleanName,
+                        "nickname" to cleanNickname,
+                        "city" to cleanCity,
+                        "avatarUrl" to cleanAvatarUrl.ifBlank { existingProfile.avatarUrl },
+                        "avatarStoragePath" to cleanAvatarPath.ifBlank { existingProfile.avatarStoragePath },
                         "bio" to cleanBio,
                         "avatarColorHex" to avatarColorHex,
                         "updatedAt" to FieldValue.serverTimestamp()
@@ -295,6 +311,10 @@ class FirestoreNoteCircleRepository(
                 uid = uid,
                 handle = cleanHandle,
                 displayName = cleanName,
+                nickname = cleanNickname,
+                city = cleanCity,
+                avatarUrl = cleanAvatarUrl,
+                avatarStoragePath = cleanAvatarPath,
                 bio = cleanBio,
                 avatarColorHex = avatarColorHex
             )
@@ -319,7 +339,12 @@ class FirestoreNoteCircleRepository(
         paperStyle: String,
         visibility: String,
         friendUids: List<String>,
-        mediaItems: List<com.example.data.model.CloudMediaItem> = emptyList()
+        mediaItems: List<com.example.data.model.CloudMediaItem> = emptyList(),
+        songTitle: String = "",
+        songArtist: String = "",
+        songUrl: String = "",
+        songStoragePath: String = "",
+        isReel: Boolean = false
     ): Result<Unit> {
         var path = "notes"
         return try {
@@ -329,6 +354,10 @@ class FirestoreNoteCircleRepository(
             require(cleanContent.isNotEmpty() && cleanContent.length <= 4000) {
                 "Note content must be 1–4000 characters"
             }
+            val cleanSongTitle = songTitle.trim().take(100)
+            val cleanSongArtist = songArtist.trim().take(100)
+            val cleanSongUrl = songUrl.trim().take(1000)
+            val cleanSongPath = songStoragePath.trim().take(300)
 
             val allowedUids = (listOf(uid) + friendUids).distinct().take(100)
             val mediaMaps = mediaItems.take(com.example.data.model.MAX_MEDIA_PER_NOTE)
@@ -352,6 +381,12 @@ class FirestoreNoteCircleRepository(
                     "paperStyle" to paperStyle,
                     "visibility" to visibility,
                     "allowedUids" to allowedUids,
+                    "songTitle" to cleanSongTitle,
+                    "songArtist" to cleanSongArtist,
+                    "songUrl" to cleanSongUrl,
+                    "songStoragePath" to cleanSongPath,
+                    "isReel" to isReel,
+                    "viewCount" to 0L,
                     "likeCount" to 0L,
                     "commentCount" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -373,6 +408,11 @@ class FirestoreNoteCircleRepository(
                         "visibility" to visibility,
                         "allowedUids" to allowedUids,
                         "mediaItems" to mediaMaps,
+                        "songTitle" to cleanSongTitle,
+                        "songArtist" to cleanSongArtist,
+                        "songUrl" to cleanSongUrl,
+                        "songStoragePath" to cleanSongPath,
+                        "isReel" to isReel,
                         "authorName" to authorProfile.displayName.take(60),
                         "authorHandle" to authorProfile.handle,
                         "authorAvatarColor" to authorProfile.avatarColorHex,
@@ -385,6 +425,29 @@ class FirestoreNoteCircleRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementViewCount(noteId: String): Result<Unit> {
+        val path = "notes/$noteId"
+        return try {
+            requireUserId()
+            val noteRef = db.collection("notes").document(noteId)
+            val snap = noteRef.get().await()
+            if (!snap.exists()) return Result.success(Unit)
+            val nextViews = (snap.getLong("viewCount") ?: 0L).coerceAtLeast(0L) + 1L
+            noteRef.update(
+                mapOf(
+                    "viewCount" to nextViews,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

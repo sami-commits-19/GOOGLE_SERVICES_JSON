@@ -18,7 +18,7 @@ import com.example.data.model.UserProfileEntity
         FriendshipEntity::class,
         MessageEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class NoteCircleDatabase : RoomDatabase() {
@@ -34,7 +34,7 @@ abstract class NoteCircleDatabase : RoomDatabase() {
                     context.applicationContext,
                     NoteCircleDatabase::class.java,
                     "notecircle_local.db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true).build().also { INSTANCE = it }
             }
         }
     }

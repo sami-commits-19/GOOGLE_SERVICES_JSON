@@ -5,10 +5,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.firebase.unwrapFirestoreError
+import com.example.data.model.AppNotificationUi
 import com.example.data.model.CloudFollow
 import com.example.data.model.CommunityPostUi
 import com.example.data.model.CommunityUi
 import com.example.data.model.MediaType
+import com.example.data.model.NoteEntity
+import com.example.data.model.NotificationType
 import com.example.data.model.ProfileViewUi
 import com.example.data.model.StoryGroupUi
 import com.example.data.model.StoryUi
@@ -33,7 +36,9 @@ data class SocialUiState(
     val followingCountByUser: Map<String, Int> = emptyMap(),
     val profileViews: List<ProfileViewUi> = emptyList(),
     val storyGroups: List<StoryGroupUi> = emptyList(),
-    val communities: List<CommunityUi> = emptyList()
+    val communities: List<CommunityUi> = emptyList(),
+    val notifications: List<AppNotificationUi> = emptyList(),
+    val unreadNotificationsCount: Int = 0
 )
 
 class SocialFeaturesViewModel(
@@ -50,8 +55,9 @@ class SocialFeaturesViewModel(
         repository.observeAllFollows(currentUserId).catch { emit(emptyList()) },
         repository.observeMyProfileViews(currentUserId).catch { emit(emptyList()) },
         repository.observeActiveStories(currentUserId).catch { emit(emptyList()) },
-        repository.observeCommunities(currentUserId).catch { emit(emptyList()) }
-    ) { follows, views, stories, communities ->
+        repository.observeCommunities(currentUserId).catch { emit(emptyList()) },
+        repository.observeMyNotifications(currentUserId).catch { emit(emptyList()) }
+    ) { follows, views, stories, communities, notifications ->
         val myFollowers = follows.filter { it.targetUid == currentUserId }.map { it.followerUid }.toSet()
         val myFollowing = follows.filter { it.followerUid == currentUserId }.map { it.targetUid }.toSet()
         val followersMap = follows.groupingBy { it.targetUid }.eachCount()
@@ -82,7 +88,9 @@ class SocialFeaturesViewModel(
             followingCountByUser = followingMap,
             profileViews = views,
             storyGroups = groups,
-            communities = communities
+            communities = communities,
+            notifications = notifications,
+            unreadNotificationsCount = notifications.count { !it.isRead }
         )
     }.catch { error ->
         Log.w(TAG, "Social state error", error.unwrapFirestoreError())
@@ -102,7 +110,7 @@ class SocialFeaturesViewModel(
     fun followingOf(uid: String): Set<String> =
         socialState.value.follows.filter { it.followerUid == uid }.map { it.targetUid }.toSet()
 
-    fun toggleFollow(targetUser: UserProfileEntity) {
+    fun toggleFollow(targetUser: UserProfileEntity, actor: UserProfileEntity? = null) {
         val currentlyFollowing = isFollowing(targetUser.uid)
         viewModelScope.launch {
             val res = if (currentlyFollowing) {
@@ -112,12 +120,111 @@ class SocialFeaturesViewModel(
             }
             res.onSuccess {
                 onToast(
-                    if (currentlyFollowing) "Unfollowed ${targetUser.displayName}"
-                    else "Following ${targetUser.displayName}"
+                    if (currentlyFollowing) "Unfollowed @${targetUser.handle}"
+                    else "Following @${targetUser.handle}"
                 )
+                if (!currentlyFollowing && actor != null && targetUser.uid != actor.uid) {
+                    repository.sendNotification(
+                        recipientUid = targetUser.uid,
+                        actor = actor,
+                        type = NotificationType.FOLLOW,
+                        message = "started following you"
+                    )
+                }
             }.onFailure {
                 onToast(it.localizedMessage ?: "Could not update follow status")
             }
+        }
+    }
+
+    fun notifyLike(note: NoteEntity, actor: UserProfileEntity) {
+        if (note.authorId == actor.uid) return
+        val kind = if (note.isReel) "reel" else "post"
+        viewModelScope.launch {
+            repository.sendNotification(
+                recipientUid = note.authorId,
+                actor = actor,
+                type = NotificationType.LIKE,
+                message = "liked your $kind",
+                targetNoteId = note.id,
+                targetNoteTitle = note.title.ifBlank { note.content.take(50) },
+                isReel = note.isReel
+            )
+        }
+    }
+
+    fun notifyComment(note: NoteEntity, actor: UserProfileEntity, commentBody: String) {
+        if (note.authorId == actor.uid) return
+        val preview = commentBody.trim().take(80)
+        val kind = if (note.isReel) "reel" else "post"
+        val msg = if (preview.isNotBlank()) "commented on your $kind: \"$preview\"" else "commented on your $kind"
+        viewModelScope.launch {
+            repository.sendNotification(
+                recipientUid = note.authorId,
+                actor = actor,
+                type = NotificationType.COMMENT,
+                message = msg,
+                targetNoteId = note.id,
+                targetNoteTitle = note.title.ifBlank { note.content.take(50) },
+                isReel = note.isReel
+            )
+        }
+    }
+
+    fun notifyShare(note: NoteEntity, actor: UserProfileEntity) {
+        if (note.authorId == actor.uid) return
+        val kind = if (note.isReel) "reel" else "post"
+        viewModelScope.launch {
+            repository.sendNotification(
+                recipientUid = note.authorId,
+                actor = actor,
+                type = NotificationType.SHARE,
+                message = "shared your $kind",
+                targetNoteId = note.id,
+                targetNoteTitle = note.title.ifBlank { note.content.take(50) },
+                isReel = note.isReel
+            )
+        }
+    }
+
+    fun notifyDownload(note: NoteEntity, actor: UserProfileEntity, isVideo: Boolean) {
+        if (note.authorId == actor.uid) return
+        val kind = when {
+            note.isReel -> "reel"
+            isVideo -> "video"
+            else -> "post"
+        }
+        viewModelScope.launch {
+            repository.sendNotification(
+                recipientUid = note.authorId,
+                actor = actor,
+                type = NotificationType.DOWNLOAD,
+                message = "downloaded your $kind",
+                targetNoteId = note.id,
+                targetNoteTitle = note.title.ifBlank { note.content.take(50) },
+                isReel = note.isReel
+            )
+        }
+    }
+
+    fun markNotificationRead(notifId: String) {
+        viewModelScope.launch {
+            repository.markNotificationRead(notifId)
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        val unreadIds = socialState.value.notifications.filterNot { it.isRead }.map { it.id }
+        if (unreadIds.isEmpty()) return
+        viewModelScope.launch {
+            repository.markAllNotificationsRead(unreadIds)
+                .onSuccess { onToast("All notifications marked read") }
+        }
+    }
+
+    fun deleteNotification(notifId: String) {
+        viewModelScope.launch {
+            repository.deleteNotification(notifId)
         }
     }
 

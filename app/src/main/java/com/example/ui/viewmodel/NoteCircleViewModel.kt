@@ -25,20 +25,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class MainTab(val route: String) {
-    FEED("feed"),
-    FRIENDS("friends"),
-    COMMUNITIES("communities"),
-    MESSAGES("messages"),
+    HOME("home"),
+    SEARCH("search"),
+    CREATE("create"),
+    INBOX("inbox"),
     PROFILE("profile")
 }
 
 sealed class ScreenRoute {
     data class NoteDetail(val noteId: String) : ScreenRoute()
-    data class ComposeNote(val editingNoteId: String? = null) : ScreenRoute()
+    data class ComposeNote(val editingNoteId: String? = null, val isReelMode: Boolean = false) : ScreenRoute()
     data class UserProfile(val userId: String) : ScreenRoute()
     data class ChatThread(val otherUserId: String) : ScreenRoute()
     data object CreateStory : ScreenRoute()
     data class CommunityDetail(val communityId: String) : ScreenRoute()
+    data object Notifications : ScreenRoute()
+    data object Settings : ScreenRoute()
 }
 
 data class HomeUiState(
@@ -56,7 +58,7 @@ class NoteCircleViewModel(
     private val repository: NoteCircleRepository
 ) : ViewModel() {
 
-    private val _selectedTab = MutableStateFlow(MainTab.FEED)
+    private val _selectedTab = MutableStateFlow(MainTab.HOME)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
 
     private val _backStack = MutableStateFlow<List<ScreenRoute>>(emptyList())

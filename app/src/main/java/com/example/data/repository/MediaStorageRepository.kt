@@ -91,6 +91,47 @@ class MediaStorageRepository(
         }
     }
 
+    suspend fun uploadPostSongAudio(
+        uid: String,
+        noteId: String,
+        audioUri: android.net.Uri,
+        audioMime: String?
+    ): Result<Pair<String, String>> {
+        return try {
+            val resolvedAudioMime = audioMime?.takeIf { it.startsWith("audio/") }
+                ?: context.contentResolver.getType(audioUri)?.takeIf { it.startsWith("audio/") }
+                ?: "audio/mpeg"
+            val ext = MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(resolvedAudioMime)
+                ?.takeIf { it.isNotBlank() } ?: "mp3"
+            val songPath = "media/$uid/$noteId/song_${System.currentTimeMillis()}.$ext"
+            val ref = storage.reference.child(songPath)
+            ref.putFile(
+                audioUri,
+                StorageMetadata.Builder().setContentType(resolvedAudioMime).build()
+            ).await()
+            val url = ref.downloadUrl.await().toString()
+            Result.success(url to songPath)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val friendly = when (e) {
+                is StorageException -> when (e.errorCode) {
+                    StorageException.ERROR_BUCKET_NOT_FOUND,
+                    StorageException.ERROR_PROJECT_NOT_FOUND,
+                    StorageException.ERROR_OBJECT_NOT_FOUND ->
+                        "Firebase Storage is not enabled yet. Enable Storage and paste storage.rules to upload songs."
+                    StorageException.ERROR_NOT_AUTHORIZED,
+                    StorageException.ERROR_NOT_AUTHENTICATED ->
+                        "Song upload blocked by Storage rules. Paste updated storage.rules in Firebase Console."
+                    else -> e.localizedMessage ?: "Song upload failed."
+                }
+                else -> e.localizedMessage ?: "Song upload failed."
+            }
+            Result.failure(IllegalStateException(friendly, e))
+        }
+    }
+
     suspend fun uploadStoryAssets(
         uid: String,
         storyId: String,
@@ -180,6 +221,54 @@ class MediaStorageRepository(
                     else -> e.localizedMessage ?: "Story upload failed."
                 }
                 else -> e.localizedMessage ?: "Story upload failed."
+            }
+            Result.failure(IllegalStateException(friendly, e))
+        }
+    }
+
+    suspend fun uploadProfileAvatar(
+        uid: String,
+        imageUri: android.net.Uri,
+        onProgress: (Float) -> Unit = {}
+    ): Result<Pair<String, String>> {
+        return try {
+            val resolvedMime = context.contentResolver.getType(imageUri)
+                ?.takeIf { it.startsWith("image/") }
+                ?: "image/jpeg"
+            val ext = MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(resolvedMime)
+                ?.takeIf { it.isNotBlank() } ?: "jpg"
+            val storagePath = "avatars/$uid/profile_${System.currentTimeMillis()}.$ext"
+            val ref = storage.reference.child(storagePath)
+            val task = ref.putFile(
+                imageUri,
+                StorageMetadata.Builder().setContentType(resolvedMime).build()
+            )
+            task.addOnProgressListener { snap ->
+                val part = if (snap.totalByteCount > 0L) {
+                    snap.bytesTransferred.toFloat() / snap.totalByteCount.toFloat()
+                } else 0f
+                onProgress(part.coerceIn(0f, 1f))
+            }
+            task.await()
+            val downloadUrl = ref.downloadUrl.await().toString()
+            onProgress(1f)
+            Result.success(downloadUrl to storagePath)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val friendly = when (e) {
+                is StorageException -> when (e.errorCode) {
+                    StorageException.ERROR_BUCKET_NOT_FOUND,
+                    StorageException.ERROR_PROJECT_NOT_FOUND,
+                    StorageException.ERROR_OBJECT_NOT_FOUND ->
+                        "Firebase Storage is not enabled yet. Enable Storage in Firebase Console and paste storage.rules to upload a profile photo."
+                    StorageException.ERROR_NOT_AUTHORIZED,
+                    StorageException.ERROR_NOT_AUTHENTICATED ->
+                        "Photo upload blocked by Storage rules. Paste the updated storage.rules in Firebase Console."
+                    else -> e.localizedMessage ?: "Profile photo upload failed."
+                }
+                else -> e.localizedMessage ?: "Profile photo upload failed."
             }
             Result.failure(IllegalStateException(friendly, e))
         }

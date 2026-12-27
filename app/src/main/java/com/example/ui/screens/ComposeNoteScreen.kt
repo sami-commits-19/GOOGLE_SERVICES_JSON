@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -85,6 +86,7 @@ import com.example.ui.theme.PaperStyle
 fun ComposeNoteScreen(
     existingNote: NoteEntity?,
     existingMedia: List<MediaItemUi> = emptyList(),
+    initialReelMode: Boolean = false,
     uploadProgress: Float? = null,
     onBack: () -> Unit,
     onSave: (
@@ -95,6 +97,12 @@ fun ComposeNoteScreen(
         visibility: String,
         keptExistingMedia: List<MediaItemUi>,
         pendingMedia: List<PendingMedia>,
+        songTitle: String,
+        songArtist: String,
+        songAudioUri: android.net.Uri?,
+        songAudioMime: String?,
+        songAudioUrl: String,
+        isReel: Boolean,
         onError: (String) -> Unit
     ) -> Unit
 ) {
@@ -118,6 +126,23 @@ fun ComposeNoteScreen(
                 NoteVisibility.FRIENDS_ONLY
             else NoteVisibility.PUBLIC
         )
+    }
+    var isReel by remember(existingNote, initialReelMode) {
+        mutableStateOf(existingNote?.isReel ?: initialReelMode)
+    }
+    var songTitle by remember(existingNote) { mutableStateOf(existingNote?.songTitle ?: "") }
+    var songArtist by remember(existingNote) { mutableStateOf(existingNote?.songArtist ?: "") }
+    var songUrl by remember(existingNote) { mutableStateOf(existingNote?.songUrl ?: "") }
+    var pickedSongUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pickedSongMime by remember { mutableStateOf<String?>(null) }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            pickedSongUri = uri
+            pickedSongMime = context.contentResolver.getType(uri)
+        }
     }
 
     val keptMedia = remember(existingNote, existingMedia) {
@@ -184,10 +209,11 @@ fun ComposeNoteScreen(
                         )
                     }
                     Text(
-                        text = stringResource(
-                            if (existingNote == null) R.string.compose_title
-                            else R.string.compose_edit_title
-                        ),
+                        text = when {
+                            existingNote != null -> stringResource(R.string.compose_edit_title)
+                            isReel -> stringResource(R.string.create_reel_label)
+                            else -> stringResource(R.string.compose_title)
+                        },
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -203,7 +229,13 @@ fun ComposeNoteScreen(
                             paperStyle.key,
                             visibility.name,
                             keptMedia.toList(),
-                            pendingMedia.toList()
+                            pendingMedia.toList(),
+                            songTitle,
+                            songArtist,
+                            pickedSongUri,
+                            pickedSongMime,
+                            songUrl,
+                            isReel
                         ) { err -> errorMessage = err }
                     },
                     shape = RoundedCornerShape(50),
@@ -511,6 +543,94 @@ fun ComposeNoteScreen(
                         }
                     }
                 }
+
+                // Attach Any Song Section (for Photos, Videos, Reels & Notes)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MusicNote,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.label_add_song),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                            enabled = !isUploading,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("compose_pick_song_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (pickedSongUri != null) stringResource(R.string.story_song_selected)
+                                else stringResource(R.string.action_pick_song_audio)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = songTitle,
+                            onValueChange = { songTitle = it.take(100) },
+                            label = { Text(stringResource(R.string.story_song_title_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = songArtist,
+                            onValueChange = { songArtist = it.take(100) },
+                            label = { Text(stringResource(R.string.story_song_artist_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = songUrl,
+                            onValueChange = { songUrl = it.take(1000) },
+                            label = { Text(stringResource(R.string.song_url_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // Reel Toggle
+                FilterChip(
+                    selected = isReel,
+                    onClick = { if (!isUploading) isReel = !isReel },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Videocam,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    label = { Text(if (isReel) "Posting as Reel (vertical feed)" else "Post as Reel") },
+                    modifier = Modifier.testTag("compose_reel_toggle")
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
             }

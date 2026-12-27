@@ -193,3 +193,67 @@ data class CommunityPostUi(
     val content: String,
     val createdAt: Long
 )
+
+enum class NotificationType {
+    FOLLOW,
+    LIKE,
+    COMMENT,
+    SHARE,
+    DOWNLOAD;
+
+    companion object {
+        fun fromString(raw: String?): NotificationType =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: LIKE
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CloudNotification(
+    @DocumentId val id: String = "",
+    val type: String = "LIKE",
+    val actorUid: String = "",
+    val actorName: String = "",
+    val actorHandle: String = "",
+    val actorAvatarColor: String = "#1E3A5F",
+    val actorAvatarUrl: String = "",
+    val targetNoteId: String = "",
+    val targetNoteTitle: String = "",
+    val isReel: Boolean = false,
+    val message: String = "",
+    val read: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun toUiModel(): AppNotificationUi = AppNotificationUi(
+        id = id,
+        type = NotificationType.fromString(type),
+        actorUid = actorUid,
+        actorName = actorName,
+        actorHandle = actorHandle,
+        actorAvatarColor = actorAvatarColor,
+        actorAvatarUrl = actorAvatarUrl,
+        targetNoteId = targetNoteId,
+        targetNoteTitle = targetNoteTitle,
+        isReel = isReel,
+        message = message,
+        isRead = read,
+        createdAt = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+    )
+}
+
+data class AppNotificationUi(
+    val id: String,
+    val type: NotificationType,
+    val actorUid: String,
+    val actorName: String,
+    val actorHandle: String,
+    val actorAvatarColor: String,
+    val actorAvatarUrl: String = "",
+    val targetNoteId: String = "",
+    val targetNoteTitle: String = "",
+    val isReel: Boolean = false,
+    val message: String,
+    val isRead: Boolean = false,
+    val createdAt: Long
+)
+
